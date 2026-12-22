@@ -53,22 +53,38 @@ interface UserRow extends Record<string, unknown> {
 
 function userView(row: UserRow) {
 	const owner = row.role === "owner" || row.role === "admin";
+	// The shell reads every one of these as it signs in; a missing one makes the
+	// whole page fail before it draws anything.
 	return {
 		id: Number(row.id),
 		name: row.name,
 		display_name: row.display_name,
 		role: row.role,
 		state: row.state,
-		// What the shell reads to decide what to draw. An edge deployment has no
-		// CSRF token, no single sign-on and no parts of the app switched off.
-		csrf: "",
 		via: "password",
+		csrf: "",
 		perms: owner ? ["manage_library", "settings", "requests", "downloads"] : ["requests"],
-		maxRating: 0,
-		kid: false,
+		two_factor: false,
+		must_two_factor: false,
+		safe_mode: false,
+		auth_method: "password",
+		local_recent: true,
+		outside_recent: false,
+		recent_proof: true,
+		has_password: true,
+		setup_open: false,
+		setup_skipped: false,
+		avatar: null,
+		max_rating: "",
+		rating_country: "",
+		held: [],
+		views: {},
+		opens_on: null,
+		hands_off: false,
+		custom_css: false,
 		owner,
 	};
-}
+}}
 
 /**
  * The whole edge API. One function, one router: the official web app talks to
