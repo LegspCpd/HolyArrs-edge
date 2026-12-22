@@ -318,8 +318,35 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		const rows = await options.db.query<{ name: string; last_run_at: string | null }>("select name, last_run_at from jobs order by name");
 		return json({ schedules: rows.map((row) => ({ name: row.name, at: row.last_run_at, every_minutes: 1440 })) });
 	}));
-	// A live stream this deployment does not run: the page falls back to reading.
-	router.get("/api/v1/live", () => new Response(null, { status: 204 }));
+	// A live stream the pages can open: it says hello and keeps itself alive, so
+	// the shell's subscribers have something real to listen to.
+	router.get("/api/v1/live", (req) => {
+		const started = Date.now();
+		const body = new ReadableStream({
+			start(controller) {
+				const send = (text: string) => controller.enqueue(new TextEncoder().encode(text));
+				send("event: hello
+data: {}
+
+");
+				const beat = () => {
+					if (Date.now() - started > 20000) {
+						clearInterval(timer);
+						controller.close();
+						return;
+					}
+					send(": beat
+
+");
+				};
+				const timer = setInterval(beat, 15000);
+				beat();
+			},
+		});
+		return new Response(body, {
+			headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", connection: "keep-alive" },
+		});
+	});
 	router.get("/api/v1/live/interest", () => json({ ok: true }));
 	router.post("/api/v1/asks/limit", empty({ ok: true, limit: 0 }));
 	router.get("/api/v1/asks/limit", empty({ limit: 0, used: 0 }));
@@ -586,7 +613,7 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 					});
 				}
 			}
-			return json({ downloads, downloaders: list.map((one) => ({ id: one.id, name: one.name, kind: one.kind })) });
+			return json({ downloads, rest: 0, groups: [], downloaders: list.map((one) => ({ id: one.id, name: one.name, kind: one.kind })) });
 		}),
 	);
 
