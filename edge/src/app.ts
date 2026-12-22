@@ -9,6 +9,7 @@ import { clearCookie, cookieValue, fail, json, readJson, SESSION_COOKIE, setCook
 import { DEFAULT_MIN_PASSWORD_LENGTH, hashPassword, nameProblem, newSessionToken, passwordProblem, sessionSecret, verifyPassword } from "./auth";
 import { catalogCounters, languageCatalog, pluginCatalog, siteCards, themeCatalog, themeFile } from "./catalogs";
 import { registerDownloadRoutes } from "./downloads/routes";
+import { registerGrabRoutes } from "./titles/routes";
 import { registerSourceRoutes } from "./sources/routes";
 import { registerStorageRoutes } from "./storage/routes";
 import type { Storage } from "./storage/types";
@@ -210,15 +211,16 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		return session ? null : fail(401, "sign in first");
 	});
 
-	// --- downloaders and their queues --------------------------------------
+	// --- downloaders, their queues, and a grab ----------------------------
 
 	const ownerOnly = async (req: Request): Promise<Response | null> => {
 		const session = await sessionFrom(req);
 		if (!session) return fail(401, "sign in first");
 		const row = await accounts.userById(session.userId);
-		return row && (row.role === "owner" || row.role === "admin") ? null : fail(403, "only the owner may change downloaders");
+		return row && (row.role === "owner" || row.role === "admin") ? null : fail(403, "only the owner may do that");
 	};
 	registerDownloadRoutes(router, options.db, options.secret, ownerOnly);
+	registerGrabRoutes(router, options.db, options.secret, ownerOnly);
 
 	// --- the store (OpenList-Worker or EdgeOne Blob) -----------------------
 
