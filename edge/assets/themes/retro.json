@@ -1,0 +1,96 @@
+{
+	"format": 1,
+	"id": "retro",
+	"name": "Retro",
+	"author": "HolyArrs",
+	"version": "1.0.0",
+	"description": "Old desktop computer style. Grey windows, sharp black borders and pixel fonts, like the 90s all over again.",
+	"light": {
+		"bg": "#f4f1ea",
+		"surface-1": "#fbfaf6",
+		"surface-2": "#e7e1d5",
+		"surface-3": "#d4d0c8",
+		"line": "#d6cfc2",
+		"line-strong": "#05080d",
+		"text": "#05080d",
+		"text-muted": "#4a4f58",
+		"text-faint": "#53575e",
+		"accent": "#d22f25",
+		"accent-text": "#a9251c",
+		"on-accent": "#ffffff",
+		"inverse": "#05080d",
+		"ok": "#19642b",
+		"wait": "#8d4400",
+		"fail": "#b3000f",
+		"info": "#0056ac",
+		"scrim": "rgb(5 8 13 / 45%)",
+		"logo-red": "#f23a2e",
+		"logo-grey": "#55585e",
+		"logo-base": "#1c1d21",
+		"logo-star": "#ffffff",
+		"logo-edge": "rgb(58 61 68 / 0%)",
+		"logo-ring": "#e5352b",
+		"logo-track": "rgb(124 124 128 / 30%)"
+	},
+	"dark": {
+		"bg": "#202326",
+		"surface-1": "#292d30",
+		"surface-2": "#363b3f",
+		"surface-3": "#40474b",
+		"line": "#52595e",
+		"line-strong": "#f3f0e9",
+		"text": "#f3f0e9",
+		"text-muted": "#bdc1c4",
+		"text-faint": "#b0b4b7",
+		"accent": "#d22f25",
+		"accent-text": "#ff9d90",
+		"on-accent": "#ffffff",
+		"inverse": "#f3f0e9",
+		"ok": "#61cb7c",
+		"wait": "#f1a73e",
+		"fail": "#ff8a80",
+		"info": "#79bbff",
+		"scrim": "rgb(0 0 0 / 60%)",
+		"logo-red": "#f23a2e",
+		"logo-grey": "#55585e",
+		"logo-base": "#1c1d21",
+		"logo-star": "#ffffff",
+		"logo-edge": "#3a3d44",
+		"logo-ring": "#ff453a",
+		"logo-track": "rgb(124 124 128 / 30%)"
+	},
+	"type": {
+		"display": "serif",
+		"ui": "geist",
+		"weight": 400,
+		"uppercase": false,
+		"tracking": 0
+	},
+	"shape": {
+		"radius": 0,
+		"border": 1,
+		"shadow": "hard",
+		"controls": "classic"
+	},
+	"effects": {
+		"glass": false,
+		"glow": false,
+		"pattern": "none",
+		"motion": "normal",
+		"particles": "none",
+		"amount": 0,
+		"logo": "none",
+		"size": 1,
+		"speed": 1,
+		"tint": "own"
+	},
+	"overrides": {
+		"dark": {
+			"edge": {
+				"ink": "#747c82",
+				"drop": "#080a0c",
+				"hardShadow": "#080a0c"
+			}
+		}
+	}
+}

@@ -1,0 +1,17 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"lib": ["ES2022", "WebWorker"],
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"resolveJsonModule": true,
+		"strict": true,
+		"noUncheckedIndexedAccess": true,
+		"exactOptionalPropertyTypes": false,
+		"noEmit": true,
+		"skipLibCheck": true,
+		"types": ["node"],
+		"forceConsistentCasingInFileNames": true
+	},
+	"include": ["src/**/*.ts", "scripts/**/*.mjs"]
+}

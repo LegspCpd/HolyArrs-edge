@@ -1,0 +1,84 @@
+name: Edge port
+
+on:
+  push:
+    branches: [main, "edge/**"]
+    paths:
+      - "edge/**"
+      - "cloud-functions/**"
+      - "edgeone.json"
+      - "package.json"
+      - ".github/workflows/edge-ci.yml"
+  pull_request:
+    paths:
+      - "edge/**"
+      - "cloud-functions/**"
+      - "edgeone.json"
+      - "package.json"
+      - ".github/workflows/edge-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: "Edge API: types, bundle and tests"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install the API packages
+        run: npm install --no-audit --no-fund
+
+      - name: Migrations are generated
+        run: node edge/scripts/gen-migrations.mjs --check
+
+      - name: TypeScript types
+        run: npx tsc -p edge/tsconfig.json
+
+      - name: Bundle the Cloud Function
+        run: node edge/scripts/build.mjs --skip-web
+
+      - name: The function entry exists and exports onRequest
+        run: |
+          set -euo pipefail
+          test -f "cloud-functions/api/[[default]].js"
+          grep -q "onRequest" "cloud-functions/api/[[default]].js"
+          node -e "JSON.parse(require('node:fs').readFileSync('edgeone.json', 'utf8')); console.log('edgeone.json parses')"
+
+      - name: Unit tests
+        run: node --test edge/test/*.test.mjs
+
+  web:
+    name: Official web app builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: app/frontend/package-lock.json
+
+      - name: Install the web packages
+        run: npm --prefix app/frontend ci
+
+      - name: Build the web app
+        run: npm --prefix app/frontend run build
+
+      - name: Keep the build for the deployment check
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: app/frontend/dist
+          retention-days: 3

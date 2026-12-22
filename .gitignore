@@ -24,3 +24,8 @@ releases/out/
 
 # Python caches
 __pycache__/
+
+# Edge port build output
+/node_modules/
+/edge/dist/
+/cloud-functions/api/*.js

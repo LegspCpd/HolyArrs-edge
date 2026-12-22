@@ -1,0 +1,360 @@
+import { createHash } from "node:crypto";
+import type { Db } from "./db";
+import { migrate } from "./db";
+import { MIGRATIONS } from "./migrations.generated";
+import { AccountsStore, OwnerExists } from "./stores/accounts";
+import { CoreStore } from "./stores/core";
+import { Router } from "./router";
+import { clearCookie, cookieValue, fail, json, readJson, SESSION_COOKIE, setCookie, str, text, type Clock, realClock } from "./http";
+import { DEFAULT_MIN_PASSWORD_LENGTH, hashPassword, nameProblem, newSessionToken, passwordProblem, sessionSecret, verifyPassword } from "./auth";
+import { catalogCounters, languageCatalog, pluginCatalog, siteCards, themeCatalog, themeFile } from "./catalogs";
+import { registerDownloadRoutes } from "./downloads/routes";
+import { registerAlertRoutes } from "./alerts/routes";
+import { registerImportRoutes } from "./importer/routes";
+import { registerLibraryRoutes } from "./library/routes";
+import { registerMediaServerRoutes } from "./mediaservers/routes";
+import { registerRequestRoutes } from "./requests/routes";
+import { registerGrabRoutes } from "./titles/routes";
+import { registerSourceRoutes } from "./sources/routes";
+import { registerStorageRoutes } from "./storage/routes";
+import type { Storage } from "./storage/types";
+
+export interface AppOptions {
+	db: Db;
+	/** Signs session rows. */
+	secret: string;
+	clock?: Clock;
+	version?: string;
+	/** Behind an https proxy the cookie is Secure. */
+	secureCookies?: boolean;
+	/** Where library files, artwork and backups live. Without one the store routes do not exist. */
+	storage?: Storage;
+	/** Only for tests: the fetch the metadata server is read with. */
+	fetchImpl?: typeof fetch;
+}
+
+export interface Session {
+	userId: number;
+	sessionId: string;
+}
+
+const SESSION_DAYS = 30;
+const OWN_THEMES_MAX = 50;
+
+interface UserRow extends Record<string, unknown> {
+	id: number | string;
+	name: string;
+	display_name: string;
+	role: string;
+	state: string;
+}
+
+function userView(row: UserRow) {
+	return { id: Number(row.id), name: row.name, display_name: row.display_name, role: row.role, state: row.state };
+}
+
+/**
+ * The whole edge API. One function, one router: the official web app talks to
+ * the same paths it talks to on the server build, so the UI needs no changes.
+ */
+export function createApp(options: AppOptions): (req: Request) => Promise<Response> {
+	const clock = options.clock ?? realClock;
+	const secure = options.secureCookies ?? true;
+	const accounts = new AccountsStore(options.db);
+	const core = new CoreStore(options.db);
+	const router = new Router();
+
+	const sessionFrom = async (req: Request): Promise<Session | null> => {
+		const token = cookieValue(req, SESSION_COOKIE);
+		if (!token) return null;
+		const id = createHash("sha256").update(token).digest("hex");
+		const row = await accounts.session(id);
+		if (!row) return null;
+		if (new Date(row.expires_at).getTime() <= clock().getTime()) return null;
+		if (row.secret !== sessionSecret(token, options.secret)) return null;
+		return { userId: Number(row.user_id), sessionId: id };
+	};
+
+	const startSession = async (req: Request, userId: number): Promise<string> => {
+		const token = newSessionToken();
+		const id = createHash("sha256").update(token).digest("hex");
+		const expires = new Date(clock().getTime() + SESSION_DAYS * 86400_000);
+		await accounts.createSession(
+			id,
+			userId,
+			sessionSecret(token, options.secret),
+			req.headers.get("user-agent") ?? "",
+			req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for") ?? "",
+			expires,
+		);
+		return token;
+	};
+
+	// --- health -------------------------------------------------------------
+
+	router.get("/healthz", () => json({ ok: true }));
+	router.get("/ping", () => text("pong"));
+	router.get("/readyz", async () => {
+		try {
+			await options.db.query("select 1 as ok");
+			return json({ ok: true, database: "up" });
+		} catch {
+			return json({ ok: false, database: "down" }, 503);
+		}
+	});
+
+	// --- what this build is ------------------------------------------------
+
+	router.get("/api/v1/meta", () =>
+		json({
+			app: "holyarrs-edge",
+			platform: "edgeone",
+			version: options.version ?? "0.0.0-edge",
+			catalogs: catalogCounters(),
+		}),
+	);
+
+	// --- sign-in and the first owner ---------------------------------------
+
+	router.get("/api/v1/auth/state", async () => {
+		const owner = await accounts.owner();
+		const out: Record<string, unknown> = {
+			needs_setup: !owner,
+			ways: ["password"],
+			min_password_length: DEFAULT_MIN_PASSWORD_LENGTH,
+			theme: { id: "holyarrs", mode: "system", accent: "", colour_blind: false },
+		};
+		// The first-run wizard is not on edge yet, so `setup_open` is never set:
+		// announcing it makes the sign-in page render a wizard that cannot finish.
+		return json(out);
+	});
+
+	router.post("/api/v1/auth/setup", async (req) => {
+		const body = await readJson(req);
+		if (!body) return fail(400, "send json");
+		const name = str(body["name"]);
+		const password = str(body["password"]);
+		const problem = nameProblem(name) || passwordProblem(password);
+		if (problem) return fail(400, problem);
+		if (await accounts.owner()) return fail(409, "the owner is already set up; sign in instead");
+		const display = str(body["display_name"]).slice(0, 64);
+		let id: number;
+		try {
+			id = await accounts.createOwner(name, display, await hashPassword(password));
+		} catch (err) {
+			if (err instanceof OwnerExists) return fail(409, "the owner is already set up; sign in instead");
+			throw err;
+		}
+		const token = await startSession(req, id);
+		await core.event("auth.owner_created", name, "The owner account was made");
+		return json({ id, name, display_name: display, role: "owner", state: "active" }, 200, {
+			"set-cookie": setCookie(SESSION_COOKIE, token, SESSION_DAYS * 86400, secure),
+		});
+	});
+
+	router.post("/api/v1/auth/login", async (req) => {
+		const body = await readJson(req);
+		if (!body) return fail(400, "send json");
+		const name = str(body["name"]);
+		const password = str(body["password"]);
+		if (!name || !password) return fail(401, "wrong name or password");
+		const row = await accounts.userForSignIn(name);
+		if (!row || !row.password_hash || row.state !== "active") return fail(401, "wrong name or password");
+		if (!(await verifyPassword(password, row.password_hash))) return fail(401, "wrong name or password");
+		const token = await startSession(req, Number(row.id));
+		return json(userView(row), 200, { "set-cookie": setCookie(SESSION_COOKIE, token, SESSION_DAYS * 86400, secure) });
+	});
+
+	router.post("/api/v1/auth/logout", async (req) => {
+		const session = await sessionFrom(req);
+		if (session) await accounts.deleteSession(session.sessionId);
+		return json({ ok: true }, 200, { "set-cookie": clearCookie(SESSION_COOKIE, secure) });
+	});
+
+	router.get("/api/v1/auth/me", async (req) => {
+		const session = await sessionFrom(req);
+		if (!session) return fail(401, "sign in first");
+		const row = await accounts.userById(session.userId);
+		if (!row) return fail(401, "sign in first");
+		return json(userView(row));
+	});
+
+	// --- what the shell asks for on every page ----------------------------
+
+	const defaultPick = { id: "holyarrs", mode: "system", accent: "", colour_blind: false };
+
+	router.get("/api/v1/health", async () => {
+		let ok = true;
+		try {
+			await options.db.query("select 1 as ok");
+		} catch {
+			ok = false;
+		}
+		return json({
+			ok,
+			version: options.version ?? "0.0.0-edge",
+			schema: MIGRATIONS.length,
+			uptime_s: Math.round(process.uptime?.() ?? 0),
+			write_wait_p95_ms: 0,
+			write_wait_samples: 0,
+			writes: 0,
+			sources: null,
+			downloaders: null,
+			live_clients: 0,
+		});
+	});
+
+	// The metadata service is not ported yet; saying so keeps the page honest
+	// instead of showing an empty catalogue as if it were the real one.
+	router.get("/api/v1/metadata/health", () => json({ up: false }));
+
+	// No inbox and no live push on an edge deployment yet: both answer in the
+	// shape their page reads, with nothing in them, rather than erroring.
+	router.get("/api/v1/messages", () => json({ messages: [], unread: 0, waiting: 0, reports_open: 0 }));
+	router.post("/api/v1/live/interest", () => json({ ok: true }));
+
+	// The Storage page lists the folders the app lives in. On edge those are the
+	// store's own names rather than paths, and there is no free space to report.
+	router.get("/api/v1/app/storage", () => {
+		const store = options.storage;
+		return json({
+			app: store ? [{ name: `${store.kind} · ${store.root}`, path: `/${store.root}`, free_bytes: -1, kind: store.kind }] : [],
+			library_folders: [],
+			save_path: store ? `/${store.root}` : "",
+		});
+	});
+
+	router.get("/api/v1/my/theme", async (req) => {
+		const session = await sessionFrom(req);
+		if (!session) return fail(401, "sign in first");
+		const saved = await core.setting("accounts", `theme_pick:${session.userId}`);
+		const pick = saved ? (JSON.parse(saved) as typeof defaultPick) : defaultPick;
+		return json({ pick, default: defaultPick, saved: Boolean(saved) });
+	});
+
+	router.put("/api/v1/my/theme", async (req) => {
+		const session = await sessionFrom(req);
+		if (!session) return fail(401, "sign in first");
+		const body = await readJson(req);
+		if (!body) return fail(400, "send json");
+		const pick = {
+			id: str(body["id"]) || defaultPick.id,
+			mode: ["light", "dark", "system"].includes(str(body["mode"])) ? str(body["mode"]) : defaultPick.mode,
+			accent: /^#[0-9a-f]{6}$/i.test(str(body["accent"])) ? str(body["accent"]) : "",
+			colour_blind: body["colour_blind"] === true,
+		};
+		await core.putSetting("accounts", `theme_pick:${session.userId}`, JSON.stringify(pick));
+		return json({ ok: true, pick });
+	});
+
+	// --- add-ons, read from the lists built into this deployment -----------
+
+	router.get("/api/v1/plugins", () => json({ plugins: pluginCatalog(), counters: catalogCounters() }));
+
+	router.get("/api/v1/languages", () =>
+		json({
+			languages: [
+				{ code: "en", state: "built_in" },
+				...languageCatalog().map((entry) => ({ code: entry.code, state: "available", version: entry.version, size: entry.size, downloads: entry.downloads })),
+			],
+			auto_browser: true,
+			offline: true,
+		}),
+	);
+
+	// The page reads `themes` as a person's own saved themes and `packs` as the
+	// read-only looks this deployment brings; a bundled theme belongs in packs.
+	router.get("/api/v1/my/themes", () =>
+		json({
+			themes: [],
+			max: OWN_THEMES_MAX,
+			packs: themeCatalog().map((entry) => ({ id: entry.id, theme: entry.file })),
+		}),
+	);
+
+	router.get("/api/v1/public/themes/:id", (_req, params) => {
+		const file = themeFile(params["id"] ?? "");
+		return file ? json(file) : fail(404, "no such theme");
+	});
+
+	router.get("/api/v1/addons/indexers", () => json({ cards: siteCards(), counters: catalogCounters() }));
+
+	// --- site cards and a search through one ------------------------------
+
+	registerSourceRoutes(router, async (req) => {
+		const session = await sessionFrom(req);
+		return session ? null : fail(401, "sign in first");
+	});
+
+	// --- downloaders, their queues, and a grab ----------------------------
+
+	const ownerOnly = async (req: Request): Promise<Response | null> => {
+		const session = await sessionFrom(req);
+		if (!session) return fail(401, "sign in first");
+		const row = await accounts.userById(session.userId);
+		return row && (row.role === "owner" || row.role === "admin") ? null : fail(403, "only the owner may do that");
+	};
+	registerDownloadRoutes(router, options.db, options.secret, ownerOnly);
+	registerGrabRoutes(router, options.db, options.secret, ownerOnly);
+
+	if (options.storage) registerImportRoutes(router, options.db, options.storage, ownerOnly);
+	registerMediaServerRoutes(router, options.db, options.secret, ownerOnly);
+	if (options.storage) {
+		registerLibraryRoutes(router, { db: options.db, storage: options.storage, core, secret: options.secret, guard: ownerOnly, metadata: { fetchImpl: options.fetchImpl } });
+	}
+	registerAlertRoutes(router, options.db, options.secret, ownerOnly);
+
+	registerRequestRoutes(router, options.db, async (req) => {
+		const session = await sessionFrom(req);
+		if (!session) return fail(401, "sign in first");
+		const row = await accounts.userById(session.userId);
+		if (!row) return fail(401, "sign in first");
+		return { userId: session.userId, owner: row.role === "owner" || row.role === "admin" };
+	});
+
+	// --- the store (OpenList-Worker or EdgeOne Blob) -----------------------
+
+	if (options.storage) {
+		const storage = options.storage;
+		registerStorageRoutes(router, storage, async (req) => {
+			const session = await sessionFrom(req);
+			if (!session) return fail(401, "sign in first");
+			const row = await accounts.userById(session.userId);
+			if (!row || (row.role !== "owner" && row.role !== "admin")) return fail(403, "only the owner may use the store");
+			return null;
+		});
+	}
+
+	// --- the tick a scheduled task drives ----------------------------------
+
+	router.post("/api/cron/tick", async () => {
+		const started = clock().toISOString();
+		await accounts.deleteExpiredSessions();
+		await core.heartbeat("tick");
+		return json({ ok: true, started });
+	});
+
+	// --- database first, then requests ------------------------------------
+
+	let ready: Promise<void> | null = null;
+	const ensureSchema = () => {
+		ready ??= migrate(options.db, MIGRATIONS).then(() => undefined).catch((err: unknown) => {
+			// A cold database or a Neon blip must not poison this instance forever.
+			ready = null;
+			throw err;
+		});
+		return ready;
+	};
+
+	return async (req: Request) => {
+		const path = new URL(req.url).pathname;
+		if (path !== "/healthz" && path !== "/ping") {
+			try {
+				await ensureSchema();
+			} catch {
+				return fail(503, "the database is not ready yet");
+			}
+		}
+		return router.handle(req);
+	};
+}

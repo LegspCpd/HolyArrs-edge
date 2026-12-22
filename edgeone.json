@@ -1,0 +1,36 @@
+{
+	"$schema": "https://pages.edgeone.ai/schema/edgeone.json",
+	"name": "holyarrs-edge",
+	"installCommand": "npm install --no-audit --no-fund && npm --prefix app/frontend ci",
+	"buildCommand": "node edge/scripts/build.mjs",
+	"outputDirectory": "app/frontend/dist",
+	"nodeVersion": "24.11.0",
+	"rewrites": [{ "source": "/*", "destination": "/index.html" }],
+	"headers": [
+		{
+			"source": "/*",
+			"headers": [
+				{ "key": "X-Frame-Options", "value": "SAMEORIGIN" },
+				{ "key": "X-Content-Type-Options", "value": "nosniff" },
+				{ "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+			]
+		},
+		{ "source": "/api/*", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
+		{ "source": "/_app/immutable/*", "headers": [{ "key": "Cache-Control", "value": "max-age=31536000, immutable" }] }
+	],
+	"cloudFunctions": {
+		"mainlandRegions": ["ap-guangzhou"],
+		"nodejs": {
+			"maxDuration": 120
+		}
+	},
+	"schedules": [
+		{
+			"name": "daily-tick",
+			"cron": "0 3 * * *",
+			"path": "/api/cron/tick",
+			"method": "POST",
+			"timezone": "Asia/Shanghai"
+		}
+	]
+}

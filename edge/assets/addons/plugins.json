@@ -1,0 +1,175 @@
+{
+ "kind": "plugins",
+ "counter": 38,
+ "min_blocklist_counter": 8,
+ "entries": [
+  {
+   "id": "tailscale",
+   "version": "1.0.0",
+   "sha256": "950af16c0e121e09f5c6139513bfe601c41455613aaa48d6727924e5211b9170",
+   "manifest_sha256": "a810fd4cf55187a8934aa6f337ad38a37fffd5a0865e9234d1057263d135c4de"
+  },
+  {
+   "id": "language-checker",
+   "version": "1.0.1",
+   "sha256": "b7868036c7051ab192ecd3347762e83debe922a4f1a9b129011dd48e236ef709",
+   "manifest_sha256": "77fe23f65309116b176fc57b48068f7648abcb00a7e0d8fd8b7d8b39f7e2a567"
+  },
+  {
+   "id": "discord",
+   "version": "1.0.0",
+   "sha256": "ceb7b69cf66ed3ea848c87b811003e18bfb7b56a02b76ea1ac3aaaa01e956e91",
+   "manifest_sha256": "bd052492603d8456667b047feace4777d9ac327c7b83ce2270db8208edb75568"
+  },
+  {
+   "id": "whisper-subtitles",
+   "version": "0.1.0",
+   "sha256": "77793d72996f57f7d0ccde64d2288f384afea1e7b4af572cc05d0a3b13352849",
+   "manifest_sha256": "6aa40ea547510ffd5cfa32fcb593c64e33d21a392322a1bcd4e0d3575c782719"
+  },
+  {
+   "id": "whisper-subtitles",
+   "version": "1.0.1",
+   "sha256": "c73295478cc8a206efc9ff748ac303cdc40a14d43d5802de81274751433df641",
+   "manifest_sha256": "9d4843377807108ccbe183dae848ad9a317de537df754e13c0e3ffdf981d0103"
+  },
+  {
+   "id": "fidelity",
+   "version": "1.0.0",
+   "sha256": "55a7c236ab47e1e9525b016d92c01ced72d06052e2a58ac8c8c98da6da679e7c",
+   "manifest_sha256": "e3a965b9c14475ac3470b20eb9c8e2e2d3454707652c80a5f5aa94a21e9d103d"
+  },
+  {
+   "id": "jemplex",
+   "version": "1.6.0",
+   "sha256": "2e04a767092ff3460212e4b40defba149f7d1e70374bda1fa4754605d9e7b3f8",
+   "manifest_sha256": "8909f150ad439bf3c43fcfe1614fdc13b32c2d6d6312ac0ab7ccb52bf9ba48bf"
+  },
+  {
+   "id": "discord",
+   "version": "1.1.0",
+   "sha256": "b8049fb7a3b9bbd641d65aa19e1a336f46db4471fd1db7c12e0fc38280859235",
+   "manifest_sha256": "2fcca2380875561e269c15242675f6258d2016a804ee8696162b1d21da6b0b69"
+  },
+  {
+   "id": "slskd",
+   "version": "0.2.2",
+   "sha256": "f088934f64e4cdb214df92a5e64bf5f034df00e7f43d769f8475a34af59d4c48",
+   "manifest_sha256": "aff76b055a63707bc4ba5ac24675793fbaaa818bb0413a4b533135089155f9b3"
+  },
+  {
+   "id": "fidelity",
+   "version": "1.1.0",
+   "sha256": "b59f21cb54857134f6ae6b3d8a8241132734b093760ce126bbc6ca66b6268b1e",
+   "manifest_sha256": "1dbb492f6dea77be5098380813f1cfb8fd452ee0b6c7a2f8e689bb0e7728bb6e"
+  },
+  {
+   "id": "whisper-subtitles",
+   "version": "1.3.1",
+   "sha256": "1ef6605a47f6f4b0cfa8075f8fdaf1b6cfbcb77edb97a72c60a09034fa1f4eb5",
+   "manifest_sha256": "aaab08023fe60c5f0059099235d94a0fa0a0f5755f4d0e883bfbb7f534de6d61"
+  },
+  {
+   "id": "archive",
+   "version": "0.1.1",
+   "sha256": "eeb950abd9e8704e38239dc503390694ffbad1039c759df2a5742d7a4da26198",
+   "manifest_sha256": "5624eafc0351f0eec2670cfa6bbe6439776846ffddb13022c1d6ab064f507188"
+  },
+  {
+   "id": "ha-sync",
+   "version": "0.4.7",
+   "sha256": "8c7a06b9c97bd86d7ee3b2d9607195565410b0d28608ad4150c52ae85ed1a1b1",
+   "manifest_sha256": "8e44af4ca6be13d25d1d33c30d57b977c53181b124f29bc2987643cbfd3db9c9"
+  },
+  {
+   "id": "music-checks",
+   "version": "0.14.0",
+   "sha256": "4a2e07630f360e04cf328b572f3c09732d700f727a65a93fc223e5a5767e9890",
+   "manifest_sha256": "36e9247a015409dc54c80fe8d4b95bf207134e27354a5d91b279ce10fd859093"
+  },
+  {
+   "id": "music-checks",
+   "version": "0.17.0",
+   "sha256": "20955e96e4d1387cb1d3d926718286a01b162433946cc4d5f99cc40af8455710",
+   "manifest_sha256": "33c4d9496b948f585e873301d084e74f0f909e14071a31fd81d8338c17a7c2c9"
+  },
+  {
+   "id": "whisper-subtitles",
+   "version": "1.4.0",
+   "sha256": "8208b5712212fda4fe6e13b9a7e167821d57f67559f9ea922c0903b8c84f4b6f",
+   "manifest_sha256": "4c2a1ceceab1d2de37738ec676425aae6b9430e341d64f4a9bf307daa977e8b3"
+  },
+  {
+   "id": "discord",
+   "version": "1.2.0",
+   "sha256": "66b30496fffc70c9aa96dce5f1adc4a8fc171d48cb8827a5c6511b096db65576",
+   "manifest_sha256": "5741480cbdb27908224776184d2af9b123d07008a281e0a6db69c09d34d07db4"
+  },
+  {
+   "id": "navidrome",
+   "version": "1.0.1",
+   "sha256": "cf7363e1cc4fa985c9ed379b43e99ad3487f49e82852223aa082fc229403cfbf",
+   "manifest_sha256": "392c9b729a011e5be8b2de53248486d3c34f4956d861f142a0d4ad452cef7274"
+  },
+  {
+   "id": "fidelity",
+   "version": "1.3.0",
+   "sha256": "a56f5566a9517346d97a40c27f1c7df8163a496e494d62041430664213d7f6d3",
+   "manifest_sha256": "72a077c2e3e54c8aa565f7b271fd34c73dbe779c3f9dade7922794e7255b8d72"
+  },
+  {
+   "id": "whisper-subtitles",
+   "version": "1.4.2",
+   "sha256": "90da80d2712278f677098686e6af310bbeae9fc2f0bf648d03b1b3fafc3affd8",
+   "manifest_sha256": "5a0513ec6ea9d80e2dcc1b866a3bbe0e3b6fe969a65a60e69568cf3671293c45"
+  },
+  {
+   "id": "whisper-subtitles",
+   "version": "1.4.4",
+   "sha256": "1c3b9d46ffc96b32d218dab25a0f66cc8ae35ae1b66ef000ddd31471301821f8",
+   "manifest_sha256": "d06f3727ab31c9ecf5b0c8ce409105fde93e3228a48166cdd87371298b05a06a"
+  },
+  {
+   "id": "slskd",
+   "version": "0.2.4",
+   "sha256": "be8f5f7ba525c6516fe90d5d5c8595c9cf4370c629229f00536d0137a063d72c",
+   "manifest_sha256": "58b45d860fe6126065d2bc245ff8c91ba702ae7b6bd600a9ac25af20924bb62c"
+  },
+  {
+   "id": "jemplex",
+   "version": "1.6.2",
+   "sha256": "98edfa11153a76def218b4950ef94ade2f3f815facbc3280acb7162060ae4256",
+   "manifest_sha256": "f588ac492b898a8707bc185b6a452eab61c979fec5f2d19ea34db6a650c32870"
+  },
+  {
+   "id": "postarr",
+   "version": "1.0.0",
+   "sha256": "bdd964afd4ad055fb4772162c0f024aa3bc85bd129a8d72aeff36f2f4825682e",
+   "manifest_sha256": "b5d6063395dcd393788f3efe69b7aa9b1928d9e492bf85846f62c66e684c7619"
+  },
+  {
+   "id": "whisper-subtitles",
+   "version": "1.6.1",
+   "sha256": "ce6a383b76c776c688310b48f3c9f184796a9dfecf40bc4b2cbb576087e68f88",
+   "manifest_sha256": "27b8922d33fab272f2e83546ac27ad6991f8252f7a73eb8597c22191c427d8b7"
+  },
+  {
+   "id": "slskd",
+   "version": "0.2.5",
+   "sha256": "9869ecc8623c6b99b7240b599f3e083c4654d03a79d21fdba82b914be9c5df23",
+   "manifest_sha256": "e810af26cb9a7abfad61fe6c05294ac57570a97a525bfef372faced4603b1843"
+  },
+  {
+   "id": "whisper-subtitles",
+   "version": "1.6.2",
+   "sha256": "779a1aa81cc537e5c0c80ffe16cd0c2665de4e685fe6a1a830ae8c3df79f8f9f",
+   "manifest_sha256": "9d9ccaf25f45646a385fc41266af9cfe019b080c5318bc22c13f5563e5ecdb58"
+  },
+  {
+   "id": "whisper-subtitles",
+   "version": "2.1.0",
+   "sha256": "2e59953912d3ac9c7531c0ecb066e59ac8e678f000cf009cdb80f9470b1bcedc",
+   "manifest_sha256": "748f643af669a025572a382270454819a6a601453ca217ac6af9feedfbf2a816"
+  }
+ ]
+}
