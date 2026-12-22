@@ -337,7 +337,9 @@ export function rssRows(raw: string): Row[] {
 	const blocks = raw.match(/<(item|entry)(?:\s[^>]*)?>[\s\S]*?<\/(item|entry)>/gi) ?? [];
 	for (const block of blocks) {
 		const values = new Map<string, string>();
-		for (const element of elements(block)) {
+		// The row's own wrapper is dropped first, so its children pair up.
+		const inner = block.replace(/^<(item|entry)(\s[^>]*)?>/i, "").replace(/<\/(item|entry)>$/i, "");
+		for (const element of elements(inner)) {
 			const local = element.name.split(":").pop() ?? "";
 			if (element.text) values.set(local, element.text);
 			for (const [attribute, value] of Object.entries(element.attrs)) {
