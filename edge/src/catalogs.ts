@@ -2,6 +2,7 @@ import pluginsJson from "../assets/addons/plugins.json";
 import themesJson from "../assets/addons/themes.json";
 import languagesJson from "../assets/addons/languages.json";
 import indexersJson from "../assets/addons/indexers.json";
+import type { Card } from "./sources/card";
 import christmas from "../assets/themes/christmas.json";
 import glass from "../assets/themes/glass.json";
 import matrix from "../assets/themes/matrix.json";
@@ -117,6 +118,15 @@ export function languageCatalog(): Array<CatalogEntry & { code: string }> {
 
 export function siteCards(): SiteCard[] {
 	return [...(indexers.cards ?? [])].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** Every card as it is stored, which is what a search needs. */
+export function cards(): Card[] {
+	return [...(indexers.cards ?? [])].sort((a, b) => a.id.localeCompare(b.id)) as unknown as Card[];
+}
+
+export function cardById(id: string): Card | null {
+	return cards().find((card) => card.id === id) ?? null;
 }
 
 export function catalogCounters(): { plugins: number; themes: number; languages: number; indexers: number } {

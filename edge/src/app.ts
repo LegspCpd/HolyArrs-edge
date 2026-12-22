@@ -8,6 +8,7 @@ import { Router } from "./router";
 import { clearCookie, cookieValue, fail, json, readJson, SESSION_COOKIE, setCookie, str, text, type Clock, realClock } from "./http";
 import { DEFAULT_MIN_PASSWORD_LENGTH, hashPassword, nameProblem, newSessionToken, passwordProblem, sessionSecret, verifyPassword } from "./auth";
 import { catalogCounters, languageCatalog, pluginCatalog, siteCards, themeCatalog, themeFile } from "./catalogs";
+import { registerSourceRoutes } from "./sources/routes";
 import { registerStorageRoutes } from "./storage/routes";
 import type { Storage } from "./storage/types";
 
@@ -200,6 +201,13 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 	});
 
 	router.get("/api/v1/addons/indexers", () => json({ cards: siteCards(), counters: catalogCounters() }));
+
+	// --- site cards and a search through one ------------------------------
+
+	registerSourceRoutes(router, async (req) => {
+		const session = await sessionFrom(req);
+		return session ? null : fail(401, "sign in first");
+	});
 
 	// --- the store (OpenList-Worker or EdgeOne Blob) -----------------------
 
