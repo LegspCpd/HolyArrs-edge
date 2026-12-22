@@ -29,3 +29,6 @@ __pycache__/
 /node_modules/
 /edge/dist/
 /cloud-functions/api/*.js
+
+# Language packs the build copies in from edge/assets
+/app/frontend/static/languages/

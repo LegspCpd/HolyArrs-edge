@@ -6,7 +6,8 @@
     "themes/",
     "plugins/",
     "why/",
-    "favicon.ico"
+    "favicon.ico",
+    "languages/"
   ],
   "covered_by": [
     {

@@ -4,7 +4,8 @@
 //  3. edge/dist/*.mjs, ESM bundles the unit tests import
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { brotliDecompressSync } from "node:zlib";
 import { join } from "node:path";
 
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
@@ -29,17 +30,21 @@ if (skipWeb) {
 		console.error("build: app/frontend/dist/index.html is missing; the web build did not run");
 		process.exit(1);
 	}
-	// The brotli copies exist for the Go server, which chooses one per request.
-	// An edge deployment compresses on its own, and every extra file is another
-	// thing the upload has to carry, so they are dropped here.
-	let dropped = 0;
+	// The web build leaves a brotli copy in place of every file over a kilobyte,
+	// because the Go server picks one per request and unpacks it for a browser
+	// that cannot take it. An edge deployment has no such server: a missing .css
+	// or .js is simply missing, and the page fails to start. So each copy is put
+	// back as the file it came from.
+	let restored = 0;
 	for (const name of readdirSync("app/frontend/dist", { recursive: true })) {
 		const at = String(name);
 		if (!at.endsWith(".br")) continue;
-		rmSync(join("app/frontend/dist", at));
-		dropped += 1;
+		const packed = join("app/frontend/dist", at);
+		writeFileSync(packed.slice(0, -3), brotliDecompressSync(readFileSync(packed)));
+		rmSync(packed);
+		restored += 1;
 	}
-	if (dropped > 0) console.log(`build: dropped ${dropped} brotli copies the edge does not need`);
+	if (restored > 0) console.log(`build: unpacked ${restored} brotli copies the edge cannot serve`);
 
 	// Said out loud, so the deployment log shows what is being uploaded.
 	const built = readdirSync("app/frontend/dist", { recursive: true }).length;
