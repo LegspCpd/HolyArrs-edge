@@ -477,7 +477,8 @@ export interface LibraryCardView {
 
 /** n formats a count with thousands separators. */
 export function n(v: number): string {
-	return v.toLocaleString(appLocale('en'));
+	// A count the server did not send is drawn as zero rather than failing the page.
+	return (Number.isFinite(v) ? v : 0).toLocaleString(appLocale('en'));
 }
 
 function plural(v: number, one: string, many: string): string {
