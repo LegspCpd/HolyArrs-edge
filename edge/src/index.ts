@@ -5,6 +5,7 @@ export * from "./db";
 export * from "./downloads/clients";
 export * from "./downloads/routes";
 export * from "./http";
+export * from "./mediafiles/rules";
 export * from "./router";
 export * from "./secrets";
 export * from "./sources/card";
