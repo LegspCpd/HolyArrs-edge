@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   api:
-    name: Edge API: types, bundle and tests
+    name: "Edge API: types, bundle and tests"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
