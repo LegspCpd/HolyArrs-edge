@@ -37,7 +37,7 @@ test("the closest search answer wins, and the year settles a tie", () => {
 	const found = { name: "Dune", year: 2021, folder: "library/Dune (2021)", files: 1, size: 0 };
 	assert.equal(bestMatch(found, hits).hit.id, 2);
 	assert.equal(closeness("dune", { title: "Dune" }), 3);
-	assert.equal(closeness("dune part two", { title: "Dune: Part Two" }), 2);
+	assert.equal(closeness("dune part two", { title: "Dune: Part Two" }), 3, "punctuation does not make two names different");
 	assert.equal(closeness("dune", { title: "Dune: Part Two" }), 2);
 	assert.equal(closeness("arrival", { title: "Contact" }), 0);
 	const none = bestMatch(found, []);
@@ -96,7 +96,11 @@ const store = (files) => ({
 	kind: "openlist",
 	root: "holyarrs",
 	async list(prefix) {
-		return files.filter((file) => file.key.startsWith(`${prefix}/`)).map((file) => ({ key: file.key, name: file.key.split("/").pop() ?? "", size: file.size ?? 0, modified: "", dir: Boolean(file.dir) }));
+		// One level only, as a real store answers.
+		return files
+			.filter((file) => file.key.startsWith(`${prefix}/`))
+			.filter((file) => !file.key.slice(prefix.length + 1).includes("/"))
+			.map((file) => ({ key: file.key, name: file.key.split("/").pop() ?? "", size: file.size ?? 0, modified: "", dir: Boolean(file.dir) }));
 	},
 	async stat() {
 		return null;
