@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { LADDER, MUSIC_LADDER, PRESETS, goodEveryday, fourK, musicSizes, stepWord, rankStep, allowedSteps, stopsAt, stepsEdited, isMusicRules, refuse, score } from "../dist/lib.mjs";
+import { LADDER, MUSIC_LADDER, PRESETS, goodEveryday, fourK, musicSizes, stepWord, rankStep, allowedSteps, stopsAt, stepsEdited, isMusicRules, refuse, score, stepFor, readName } from "../dist/lib.mjs";
 
 test("the shipped presets are the ones the app ships", () => {
 	const standard = goodEveryday();
@@ -100,4 +100,33 @@ test("a per-minute size band waits for the runtime instead of refusing every fil
 	const base = { title: "a", step: "1080p_web", protocol: "torrent", size: 2 * 1024 ** 3, traits: [], group: "G" };
 	assert.equal(refuse(body, base).ok, true, "a 2 GB release with no runtime is not refused");
 	assert.equal(refuse(body, { ...base, runtime_minutes: 10 }).ok, false, "the same file for 10 minutes is too big");
+});
+
+test("a release name gives its step the way the app reads it", () => {
+	const cases = [
+		["Movie.2016.1080p.BluRay.x264-GRP", "1080p_bluray"],
+		["Show.S01E01.720p.HDTV.x264-LOL", "720p_tv"],
+		["Film.2024.2160p.WEB-DL.DDP5.1.Atmos.HDR", "2160p_web"],
+		["Film.2024.1080p.WEBRip.x265", "1080p_web"],
+		["Movie.2019.HDCAM", "cam"],
+		["Movie.2020.1080p.BluRay.REMUX.AVC", "1080p_remux"],
+		["Movie.2020.720p.REMUX", "1080p_remux"],
+		["Show.S02E03.2160p.HDTV.x265", "2160p_web"],
+		["Movie.2022.DVDRip.XviD", "sd_dvd"],
+		["Movie.2023.WEBRip", "sd_tv"],
+		["Movie.2023.HDTV", "sd_tv"],
+		["Movie.2023.1080p", "1080p_tv"],
+		["Movie.2023", ""],
+		["Movie.2023.BD1080p.x264", "1080p_bluray"],
+		["Movie.2023.1920x1080.BluRay", "1080p_bluray"],
+	];
+	for (const [name, step] of cases) assert.equal(stepFor(name), step, name);
+});
+
+test("a name also says which traits the rules score", () => {
+	assert.deepEqual(readName("Film.2024.2160p.WEB-DL.DDP5.1.Atmos.HDR.HEVC").traits, ["atmos", "ddp_audio", "hdr", "hevc", "web_dl"]);
+	assert.deepEqual(readName("Movie.2016.1080p.BluRay.x264").traits, ["h264"]);
+	assert.equal(readName("Movie.2016.1080p.BluRay.x264").resolution, 1080);
+	assert.equal(readName("Movie.2016.1080p.BluRay.x264").source, "bluray");
+	assert.equal(readName("show.s01e01.hd.tv").source, "tv");
 });
