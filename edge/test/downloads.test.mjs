@@ -52,7 +52,7 @@ test("qBittorrent signs in with a form and keeps the cookie", async () => {
 	assert.equal(items.length, 1);
 	assert.equal(items[0].id, "aaa");
 	assert.equal(items[0].progress, 0.6);
-	assert.equal(items[0].eta, "60m");
+	assert.equal(items[0].eta, "1h 0m");
 	assert.equal(items[0].kind, "qbit");
 });
 
