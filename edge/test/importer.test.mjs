@@ -129,3 +129,44 @@ test("the import routes need a store and the owner", async () => {
 	assert.equal((await app(new Request("http://edge.test/api/v1/library/files"))).status, 401);
 	assert.equal((await app(new Request("http://edge.test/api/v1/imports/plan", { method: "POST" }))).status, 401);
 });
+
+test("a release that arrived as a zip is opened, then read like any other", async () => {
+	const { readFileSync } = await import("node:fs");
+	const { fileURLToPath } = await import("node:url");
+	const zip = new Uint8Array(readFileSync(fileURLToPath(new URL("./fixtures/release.zip", import.meta.url))));
+
+	const written = new Map();
+	const storage = {
+		kind: "openlist",
+		root: "holyarrs",
+		async list(prefix) {
+			const seen = [...written.keys()].filter((key) => key.startsWith(`${prefix}/`) && !key.slice(prefix.length + 1).includes("/"));
+			return seen.map((key) => ({ key, name: key.split("/").pop() ?? "", size: written.get(key)?.length ?? 0, modified: "", dir: false }));
+		},
+		async stat() {
+			return null;
+		},
+		async put(key, body) {
+			written.set(key, new Uint8Array(body));
+		},
+		async get() {
+			return new Response(zip);
+		},
+		async del() {},
+		async move() {},
+		async mkdir() {},
+	};
+	// The archive itself sits in the download folder, as a release that came packed does.
+	written.set("downloads/Release/release.zip", zip);
+
+	const plan = await planImport({
+		storage,
+		folder: "downloads/Release",
+		naming: { kind: "movie", name: "Arrival", year: 2016, extension: "mkv", perTitleFolder: true },
+	});
+
+	assert.equal(plan.steps.filter((step) => step.role === "video").length, 1, "the film inside the zip became the release");
+	assert.match(plan.steps[0].from, /Arrival\.2016\.1080p\.BluRay\.x264\.mkv$/);
+	assert.ok([...written.keys()].some((key) => key.endsWith("en.srt")), "the subtitle came out too");
+	assert.ok(![...written.keys()].some((key) => key.endsWith("readme.txt")), "junk stayed out");
+});
