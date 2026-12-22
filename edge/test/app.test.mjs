@@ -182,7 +182,7 @@ test("the languages this deployment carries are installed, and their packs are s
 
 test("the home page answers in its own shape", async () => {
 	const body = await (await call(app(), "/api/v1/home")).json();
-	assert.deepEqual(body.rows, []);
+	assert.equal(body.rows, null, "no rows means the page draws its own empty state");
 	assert.equal(body.owner, false);
 	assert.deepEqual(body.arrived, []);
 	assert.equal(typeof body.missing_count, "number");

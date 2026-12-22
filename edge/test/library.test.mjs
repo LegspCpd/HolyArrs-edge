@@ -228,12 +228,12 @@ test("the grid gets titles with the fields a card draws", async () => {
 	const one = body.titles[0];
 	assert.equal(one.name, "流浪地球");
 	assert.equal(one.year, 2019);
-	assert.equal(one.stage, "owned", "a title with a file is owned");
+	assert.equal(one.stage, "in_library", "a title with a file is in the library");
 	assert.equal(one.slots.length, 1);
-	assert.equal(one.slots[0].state, "owned");
+	assert.equal(one.slots[0].state, "in_library");
 	assert.equal(one.slots[0].file.Quality.Quality.Resolution, 1080);
 	assert.deepEqual(one.ids, { tmdb: "535167" });
-	assert.match(one.artwork[0], /\/metadata\/v1\/img\/tmdb\/w500\/p\.jpg$/);
+	assert.match(one.artwork[0], /^\/api\/v1\/artwork\/tmdb\/w500\/p\.jpg$/);
 	assert.deepEqual(one.genres, ["科幻", "冒险"]);
 
 	const detail = await (await signed(app, "/api/v1/titles/1")).json();
