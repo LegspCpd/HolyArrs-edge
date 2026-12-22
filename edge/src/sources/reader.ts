@@ -144,7 +144,7 @@ function fieldValue(field: CompiledField, row: Row): string {
 				continue;
 			}
 			let piece = row.get(part.path);
-			if (part.map) piece = part.map[piece.toLowerCase()] ?? piece;
+			if (part.map) piece = part.map[piece.toLowerCase()] ?? "";
 			out += piece;
 		}
 		value = out.replace(/\s+/g, " ");
@@ -334,29 +334,51 @@ function unescapeApostrophes(raw: string): string {
 export function rssRows(raw: string): Row[] {
 	if (!/<(rss|feed|channel)[\s>]/i.test(raw.slice(0, 64 * 1024))) throw new ReaderError("the site answered with something that is not its result list", "not_list");
 	const rows: Row[] = [];
-	const blocks = raw.match(/<(item|entry)[\s>][\s\S]*?<\/(item|entry)>/gi) ?? [];
+	const blocks = raw.match(/<(item|entry)(?:\s[^>]*)?>[\s\S]*?<\/(item|entry)>/gi) ?? [];
 	for (const block of blocks) {
 		const values = new Map<string, string>();
-		for (const [, name, attrs = "", body = ""] of block.matchAll(/<([A-Za-z_][\w.:-]*)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g)) {
-			const local = (name ?? "").split(":").pop() ?? "";
-			const text = cleanText(body);
-			if (text && !values.has(local)) values.set(local, text);
-			for (const [, attrName, attrValue] of (attrs ?? "").matchAll(/([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g) as Iterable<RegExpMatchArray>) {
-				if (!attrName) continue;
-				const at = local === "enclosure" || attrName === "url" || attrName === "href" || attrName === "type" || attrName === "length" ? `${local}@${attrName}` : `${local}@${attrName}`;
-				const value = decodeEntities(attrValue ?? "");
-				if (value) values.set(at, value);
+		for (const element of elements(block)) {
+			const local = element.name.split(":").pop() ?? "";
+			if (element.text) values.set(local, element.text);
+			for (const [attribute, value] of Object.entries(element.attrs)) {
+				if (value) values.set(`${local}@${attribute}`, decodeEntities(value));
 			}
 			if (local === "attr") {
-				const named = /name\s*=\s*"([^"]*)"/.exec(attrs ?? "");
-				const valued = /value\s*=\s*"([^"]*)"/.exec(attrs ?? "");
-				if (named?.[1]) values.set(`attr:${named[1]}`, decodeEntities(valued?.[1] ?? ""));
+				const name = element.attrs["name"];
+				if (name) values.set(`attr:${name}`, decodeEntities(element.attrs["value"] ?? ""));
 			}
 		}
 		rows.push({ get: (path: string) => values.get(path) ?? "" });
 	}
-	if (rows.length === 0 && !/<(item|entry)\b/i.test(raw)) return rows;
 	return rows;
+}
+
+interface Element {
+	name: string;
+	attrs: Record<string, string>;
+	text: string;
+}
+
+/** The elements of one item: paired tags keep their text, self-closing ones their attributes. */
+function elements(block: string): Element[] {
+	const out: Element[] = [];
+	const paired = /<([A-Za-z_][\w.:-]*)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*>([\s\S]*?)<\/>/g;
+	for (const found of block.matchAll(paired)) {
+		out.push({ name: found[1] ?? "", attrs: attributes(found[2] ?? ""), text: cleanText(found[3] ?? "") });
+	}
+	const self = /<([A-Za-z_][\w.:-]*)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*\/>/g;
+	for (const found of block.matchAll(self)) {
+		out.push({ name: found[1] ?? "", attrs: attributes(found[2] ?? ""), text: "" });
+	}
+	return out;
+}
+
+function attributes(text: string): Record<string, string> {
+	const out: Record<string, string> = {};
+	for (const [, name, double, single] of text.matchAll(/([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+		if (name) out[name] = double ?? single ?? "";
+	}
+	return out;
 }
 
 function cleanText(body: string): string {
