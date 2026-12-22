@@ -326,7 +326,7 @@ export function refuse(body: PickRulesBody, release: ReleaseView): Verdict {
 	for (const trait of body.must_have) if (!traits.includes(trait.toLowerCase())) return { ok: false, reason: `the rules need a ${trait.replace(/_/g, " ")}` };
 	const group = (release.group ?? "").toLowerCase();
 	if (group && (body.blocked_groups ?? []).some((blocked) => blocked.toLowerCase() === group)) return { ok: false, reason: `the group ${release.group} is blocked` };
-	const limit = body.size_limits["*"] ?? body.size_limits[release.step];
+	const limit = body.size_limits[release.step] ?? body.size_limits["*"];
 	if (limit) {
 		// A per-minute band means nothing without the runtime: it is checked once the
 		// runtime is known, rather than comparing a whole file with a minute's worth.

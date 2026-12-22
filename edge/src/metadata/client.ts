@@ -68,10 +68,7 @@ export class MetadataClient {
 
 	/** Asks the server for an installation of its own. It needs no credential. */
 	async register(): Promise<string> {
-		const response = await this.doFetch(`${this.base}/metadata/v1/installations`, {
-			method: "POST",
-			headers: { accept: "application/json" },
-		});
+		const response = await this.doFetch(`${this.base}/metadata/v1/installations`, this.timed({ method: "POST", headers: { accept: "application/json" } }));
 		const body = (await response.json().catch(() => ({}))) as { schema_version?: number; token?: string; error?: { code?: string } };
 		if (response.status === 429) throw new MetadataError("the metadata server is busy; try again in a minute", 429);
 		if (!response.ok || body.schema_version !== 1 || !body.token) {
@@ -81,16 +78,21 @@ export class MetadataClient {
 		return body.token;
 	}
 
+	/** Nothing here waits on the metadata server forever. */
+	private timed(init: RequestInit = {}, ms = 15000): RequestInit {
+		return { ...init, signal: AbortSignal.timeout(ms) };
+	}
+
 	private async read<T>(path: string, query: Record<string, string> = {}): Promise<T> {
 		if (!this.token) await this.register();
 		const url = new URL(`${this.base}/metadata/v1/tmdb${path}`);
 		const wanted = { language: this.language, include_adult: "false", ...query };
 		for (const [key, value] of Object.entries(wanted)) if (value !== "") url.searchParams.set(key, value);
-		const response = await this.doFetch(url.toString(), { headers: { accept: "application/json", authorization: `Bearer ${this.token}` } });
+		const response = await this.doFetch(url.toString(), this.timed({ headers: { accept: "application/json", authorization: `Bearer ${this.token}` } }));
 		if (response.status === 401) {
 			// A token the server no longer knows: register once more and ask again.
 			await this.register();
-			const again = await this.doFetch(url.toString(), { headers: { accept: "application/json", authorization: `Bearer ${this.token}` } });
+			const again = await this.doFetch(url.toString(), this.timed({ headers: { accept: "application/json", authorization: `Bearer ${this.token}` } }));
 			if (!again.ok) throw new MetadataError(`the metadata server answered ${again.status}`, 502);
 			return (await again.json()) as T;
 		}
@@ -136,9 +138,7 @@ export class MetadataClient {
 		if (!this.token) await this.register();
 		const clean = file.replace(/[^A-Za-z0-9._-]/g, "");
 		if (!clean) throw new MetadataError("that is not a picture name", 400);
-		const response = await this.doFetch(`${this.base}/metadata/v1/img/tmdb/${encodeURIComponent(size)}/${clean}`, {
-			headers: { authorization: `Bearer ${this.token}` },
-		});
+		const response = await this.doFetch(`${this.base}/metadata/v1/img/tmdb/${encodeURIComponent(size)}/${clean}`, this.timed({ headers: { authorization: `Bearer ${this.token}` } }, 20000));
 		if (!response.ok) throw new MetadataError(`the picture server answered ${response.status}`, response.status === 404 ? 404 : 502);
 		return response;
 	}

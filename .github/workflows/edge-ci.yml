@@ -29,6 +29,21 @@ jobs:
   api:
     name: "Edge API: types, bundle and tests"
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: holyarrs
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 5432:5432
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/holyarrs
     steps:
       - uses: actions/checkout@v4
 
@@ -54,6 +69,9 @@ jobs:
           test -f "cloud-functions/api/[[default]].js"
           grep -q "onRequest" "cloud-functions/api/[[default]].js"
           node -e "JSON.parse(require('node:fs').readFileSync('edgeone.json', 'utf8')); console.log('edgeone.json parses')"
+
+      - name: Migrations against a real Postgres
+        run: node edge/scripts/migrate-check.mjs
 
       - name: Unit tests
         run: node --test edge/test/*.test.mjs

@@ -78,9 +78,15 @@ export function registerImportRoutes(router: Router, db: Db, storage: Storage, g
 			if (!got.ok) return got.response;
 			const plan = await planImport({ storage, folder: got.folder, naming: got.naming, libraryRoot: str(body?.["library_root"]) || undefined });
 			if (plan.steps.length === 0) return fail(409, "there is no release in that folder to bring into the library");
+			// A file already in the library is not replaced: the owner decides.
+			const clash = await storage.stat(plan.steps[0]?.to ?? "");
+			if (clash) return fail(409, `${plan.steps[0]?.to} is already in the library`);
 			const done = await applyImport(storage, plan);
 			const downloadId = typeof body?.["download_id"] === "number" ? body["download_id"] : null;
 			for (const step of done.moved) {
+				// A subtitle beside a film is part of the import, not a library file of
+				// its own: it would give the title a second "owned" copy and double its size.
+				if (step.role !== "video") continue;
 				await library.record({
 					titleId: got.title.id || null,
 					kind: got.title.kind,

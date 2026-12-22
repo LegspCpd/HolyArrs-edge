@@ -6,6 +6,8 @@ export interface BlobStore {
 	get(key: string, options?: { type?: "text" | "json" | "arrayBuffer" | "blob" | "stream"; consistency?: "eventual" | "strong" }): Promise<unknown>;
 	delete(key: string): Promise<void>;
 	list(options?: { prefix?: string; directories?: boolean; paginate?: boolean; cursor?: string }): Promise<{ blobs?: Array<{ key: string; etag?: string }>; directories?: string[]; cursor?: string }>;
+	/** Optional: the SDK answers sizes without the bytes. */
+	getWithHeaders?(key: string, options?: { consistency?: "eventual" | "strong" }): Promise<{ body: unknown; headers: Record<string, string> } | null>;
 }
 
 /** Whatever the SDK answered, as bytes. */
@@ -78,10 +80,25 @@ export class BlobStorage implements Storage {
 	}
 
 	async stat(key: string): Promise<StoredObject | null> {
-		const bytes = await toBytes(await this.store.get(this.key(key), { type: "arrayBuffer" }));
-		if (!bytes) return null;
 		const clean = cleanKey(key);
-		return { key: clean, name: clean.split("/").pop() ?? "", size: bytes.byteLength, modified: "", dir: false };
+		// A size from the headers costs nothing; only a store without them reads the
+		// object, and then it reads a stream rather than a whole film in memory.
+		if (this.store.getWithHeaders) {
+			const head = await this.store.getWithHeaders(this.key(key));
+			if (!head) return null;
+			const length = Number(head.headers["content-length"] ?? "");
+			return { key: clean, name: clean.split("/").pop() ?? "", size: Number.isFinite(length) ? length : 0, modified: String(head.headers["last-modified"] ?? ""), dir: false };
+		}
+		const stream = (await this.store.get(this.key(key), { type: "stream" })) as ReadableStream<Uint8Array> | null;
+		if (!stream) return null;
+		let size = 0;
+		const reader = stream.getReader();
+		for (;;) {
+			const chunk = await reader.read();
+			if (chunk.done) break;
+			size += chunk.value?.byteLength ?? 0;
+		}
+		return { key: clean, name: clean.split("/").pop() ?? "", size, modified: "", dir: false };
 	}
 
 	async put(key: string, body: ReadableStream<Uint8Array> | Uint8Array | ArrayBuffer): Promise<void> {
@@ -89,10 +106,15 @@ export class BlobStorage implements Storage {
 	}
 
 	async get(key: string, range?: string | null): Promise<Response> {
-		const bytes = await toBytes(await this.store.get(this.key(key), { type: "arrayBuffer" }));
-		if (!bytes) throw new StorageError("not in the blob store", 404);
-		if (range) return sliceRange(bytes, range);
-		return new Response(bytes as unknown as BodyInit, { headers: { "content-length": String(bytes.byteLength), "accept-ranges": "bytes" } });
+		if (range) {
+			// A range needs the object in hand; a plain read is streamed through.
+			const bytes = await toBytes(await this.store.get(this.key(key), { type: "arrayBuffer" }));
+			if (!bytes) throw new StorageError("not in the blob store", 404);
+			return sliceRange(bytes, range);
+		}
+		const stream = (await this.store.get(this.key(key), { type: "stream" })) as ReadableStream<Uint8Array> | null;
+		if (!stream) throw new StorageError("not in the blob store", 404);
+		return new Response(stream as unknown as BodyInit, { headers: { "accept-ranges": "bytes" } });
 	}
 
 	async del(key: string): Promise<void> {
@@ -100,9 +122,10 @@ export class BlobStorage implements Storage {
 	}
 
 	async move(from: string, to: string): Promise<void> {
-		const bytes = await toBytes(await this.store.get(this.key(from), { type: "arrayBuffer" }));
-		if (!bytes) throw new StorageError("not in the blob store", 404);
-		await this.store.set(this.key(to), toInput(bytes));
+		// Copied as a stream: a library film is not read into memory to be renamed.
+		const stream = (await this.store.get(this.key(from), { type: "stream" })) as ReadableStream<Uint8Array> | null;
+		if (!stream) throw new StorageError("not in the blob store", 404);
+		await this.store.set(this.key(to), stream);
 		await this.store.delete(this.key(from));
 	}
 

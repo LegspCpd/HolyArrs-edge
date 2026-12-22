@@ -149,7 +149,9 @@ export class QBittorrent implements Client {
 			headers: { "content-type": "application/x-www-form-urlencoded" },
 			body: form.toString(),
 		});
-		if (!response.ok) throw new DownloadError(`qBittorrent refused the release (${response.status})`, 502);
+		const said = (await response.text().catch(() => "")).trim();
+		// qBittorrent answers 200 with "Fails." when it does not take the link.
+		if (!response.ok || /^fails\.?$/i.test(said)) throw new DownloadError(said || `qBittorrent refused the release (${response.status})`, 502);
 	}
 
 	async pause(id: string): Promise<void> {
@@ -327,7 +329,10 @@ export class Sabnzbd implements Client {
 		const extra: Record<string, string> = { name: request.link };
 		const category = request.category ?? this.options.category ?? "";
 		if (category) extra["cat"] = category;
-		await this.call("addurl", extra);
+		if (request.name) extra["nzbname"] = request.name;
+		const answer = await this.call<{ nzo_ids?: string[] }>("addurl", extra);
+		// SABnzbd answers ok with an empty list when it queued nothing.
+		if (!answer.nzo_ids || answer.nzo_ids.length === 0) throw new DownloadError("SABnzbd queued nothing", 502);
 	}
 
 	async pause(id: string): Promise<void> {
@@ -402,7 +407,9 @@ export class Nzbget implements Client {
 	async add(request: AddRequest): Promise<void> {
 		const category = request.category ?? this.options.category ?? "";
 		// append: name, NZB content, category, priority, add-to-top, add-paused, then the rest.
-		await this.rpc("append", [request.name ?? "HolyArrs", request.link, category, 0, false, false, "", 0, "ALL", false, []]);
+		const id = await this.rpc<number>("append", [request.name ?? "HolyArrs", request.link, category, 0, false, false, "", 0, "SCORE", false, []]);
+		// NZBGet answers 0 (or a negative code) when it did not take the NZB.
+		if (typeof id !== "number" || id <= 0) throw new DownloadError("NZBGet did not take the NZB", 502);
 	}
 
 	async pause(id: string): Promise<void> {

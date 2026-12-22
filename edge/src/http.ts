@@ -15,9 +15,14 @@ export function fail(status: number, message: string, headers: Record<string, st
 	return json({ error: message }, status, headers);
 }
 
+/** The largest JSON body any route here takes; the server build's guard is 1 MiB too. */
+export const MAX_JSON_BYTES = 1 << 20;
+
 export async function readJson(req: Request): Promise<Record<string, unknown> | null> {
 	const type = req.headers.get("content-type") ?? "";
 	if (!type.includes("application/json")) return null;
+	const declared = Number(req.headers.get("content-length") ?? "");
+	if (Number.isFinite(declared) && declared > MAX_JSON_BYTES) return null;
 	try {
 		const body = (await req.json()) as unknown;
 		return body && typeof body === "object" ? (body as Record<string, unknown>) : null;
