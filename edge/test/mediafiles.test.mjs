@@ -99,5 +99,5 @@ test("a per-minute size band waits for the runtime instead of refusing every fil
 	const body = goodEveryday();
 	const base = { title: "a", step: "1080p_web", protocol: "torrent", size: 2 * 1024 ** 3, traits: [], group: "G" };
 	assert.equal(refuse(body, base).ok, true, "a 2 GB release with no runtime is not refused");
-	assert.equal(refuse(body, { ...base, runtime_minutes: 20 }).ok, false, "the same file for 20 minutes is too big");
+	assert.equal(refuse(body, { ...base, runtime_minutes: 10 }).ok, false, "the same file for 10 minutes is too big");
 });

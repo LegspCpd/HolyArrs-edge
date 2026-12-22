@@ -23,7 +23,8 @@ export function publicAddress(address: string): URL {
 		throw new SearchError("that address is not a web address", 400, "spec");
 	}
 	if (url.protocol !== "https:") throw new SearchError("a site must be reached over https", 400, "spec");
-	const host = url.hostname.toLowerCase();
+	// A trailing dot is the same name to DNS and a different string to every check.
+	const host = url.hostname.toLowerCase().replace(/\.+$/, "");
 	if (!host || host === "localhost" || PRIVATE_NAMES.some((suffix) => host === suffix.slice(1) || host.endsWith(suffix))) {
 		throw new SearchError("that address is not a public site", 400, "spec");
 	}
