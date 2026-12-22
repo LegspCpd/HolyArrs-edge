@@ -11,6 +11,7 @@ import { catalogCounters, languageCatalog, pluginCatalog, siteCards, themeCatalo
 import { registerDownloadRoutes } from "./downloads/routes";
 import { registerAlertRoutes } from "./alerts/routes";
 import { registerImportRoutes } from "./importer/routes";
+import { registerLibraryRoutes } from "./library/routes";
 import { registerMediaServerRoutes } from "./mediaservers/routes";
 import { registerRequestRoutes } from "./requests/routes";
 import { registerGrabRoutes } from "./titles/routes";
@@ -28,6 +29,8 @@ export interface AppOptions {
 	secureCookies?: boolean;
 	/** Where library files, artwork and backups live. Without one the store routes do not exist. */
 	storage?: Storage;
+	/** Only for tests: the fetch the metadata server is read with. */
+	fetchImpl?: typeof fetch;
 }
 
 export interface Session {
@@ -296,6 +299,9 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 
 	if (options.storage) registerImportRoutes(router, options.db, options.storage, ownerOnly);
 	registerMediaServerRoutes(router, options.db, options.secret, ownerOnly);
+	if (options.storage) {
+		registerLibraryRoutes(router, { db: options.db, storage: options.storage, core, secret: options.secret, guard: ownerOnly, metadata: { fetchImpl: options.fetchImpl } });
+	}
 	registerAlertRoutes(router, options.db, options.secret, ownerOnly);
 
 	registerRequestRoutes(router, options.db, async (req) => {

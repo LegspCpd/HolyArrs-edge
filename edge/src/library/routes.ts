@@ -1,0 +1,134 @@
+import type { Router } from "../router";
+import { fail, json, str } from "../http";
+import type { Db } from "../db";
+import type { Storage } from "../storage/types";
+import type { CoreStore } from "../stores/core";
+import { TitlesStore } from "../stores/titles";
+import { bestMatch, foundTitles } from "./scan";
+import { MetadataClient, MetadataError } from "../metadata/client";
+import { open, seal } from "../secrets";
+import type { ImportGuard } from "../importer/routes";
+
+export interface LibraryOptions {
+	db: Db;
+	storage: Storage;
+	core: CoreStore;
+	secret: string;
+	guard: ImportGuard;
+	/** The store folder the library lives in; `library` unless the owner moved it. */
+	root?: string;
+	metadata?: { base?: string; fetchImpl?: typeof fetch; language?: string };
+}
+
+const INSTALLATION = "installation";
+
+/**
+ * The library as the store holds it: folders the owner put there, each read as
+ * a title, matched against the metadata server, and shown with its poster, its
+ * year, its rating and its description.
+ */
+export function registerLibraryRoutes(router: Router, options: LibraryOptions): void {
+	const titles = new TitlesStore(options.db);
+	const root = (options.root ?? "library").replace(/^\/+|\/+$/g, "");
+
+	/** The metadata client for this deployment, registering once and keeping the token sealed. */
+	const client = async (): Promise<MetadataClient> => {
+		const sealed = await options.core.setting("metadata", INSTALLATION);
+		const token = sealed ? open(sealed, options.secret) : "";
+		return new MetadataClient({ ...options.metadata, token });
+	};
+
+	/** Keeps a token the client registered, so the next request starts with it. */
+	const remember = async (made: MetadataClient, before: string): Promise<void> => {
+		const token = made.installation;
+		if (!token || token === before) return;
+		await options.core.putSetting("metadata", INSTALLATION, seal(token, options.secret));
+	};
+
+	const route = (handler: (req: Request, params: Record<string, string>) => Promise<Response>) => async (req: Request, params: Record<string, string>) => {
+		const refused = await options.guard(req);
+		if (refused) return refused;
+		try {
+			return await handler(req, params);
+		} catch (err) {
+			if (err instanceof MetadataError) return fail(err.status, err.message);
+			return fail(502, "the store or the metadata server could not be read");
+		}
+	};
+
+	router.post(
+		"/api/v1/library/scan",
+		route(async () => {
+			const entries = await options.storage.list(root);
+			if (entries.length === 0) return json({ root, found: 0, matched: 0, unmatched: [], note: `nothing is in /${root} yet` });
+			const found = foundTitles(entries);
+			const meta = await client();
+			const before = meta.installation;
+			const unmatched: Array<{ name: string; year: number | null; reason: string }> = [];
+			let matched = 0;
+
+			for (const one of found) {
+				const titleId = await titles.upsertScanned({ kind: "movie", name: one.name, year: one.year, folder: one.folder });
+				try {
+					const hits = await meta.searchMovie(one.name, one.year);
+					const best = bestMatch(one, hits);
+					if (!best.hit) {
+						unmatched.push({ name: one.name, year: one.year, reason: best.reason });
+						continue;
+					}
+					const detail = await meta.movie(best.hit.id);
+					await titles.putMetadata(titleId, {
+						...detail,
+						matched_name: detail.title,
+						genres: detail.genres.join(","),
+					});
+					matched += 1;
+				} catch (err) {
+					unmatched.push({ name: one.name, year: one.year, reason: err instanceof Error ? err.message : "the metadata server could not be asked" });
+				}
+			}
+			await remember(meta, before);
+			return json({ root, found: found.length, matched, unmatched });
+		}),
+	);
+
+	router.get(
+		"/api/v1/library",
+		route(async () => {
+			const meta = await client();
+			const before = meta.installation;
+			const list = await titles.library();
+			await remember(meta, before);
+			return json({
+				root,
+				titles: list.map((title) => ({
+					...title,
+					poster_url: title.metadata?.poster_path ? meta.imageUrl(title.metadata.poster_path, "w500") : "",
+					backdrop_url: title.metadata?.backdrop_path ? meta.imageUrl(title.metadata.backdrop_path, "w780") : "",
+				})),
+			});
+		}),
+	);
+
+	// The pictures are fetched by this deployment and handed on, so the
+	// installation token never reaches the browser.
+	router.get("/api/v1/artwork/tmdb/:size/:file", async (req, params) => {
+		const refused = await options.guard(req);
+		if (refused) return refused;
+		try {
+			const meta = await client();
+			const before = meta.installation;
+			const picture = await meta.image(str(params["size"]) || "w500", str(params["file"]));
+			await remember(meta, before);
+			const headers = new Headers();
+			for (const name of ["content-type", "content-length", "etag", "last-modified"]) {
+				const value = picture.headers.get(name);
+				if (value) headers.set(name, value);
+			}
+			headers.set("cache-control", "public, max-age=86400");
+			return new Response(picture.body, { status: picture.status, headers });
+		} catch (err) {
+			return fail(err instanceof MetadataError ? err.status : 502, err instanceof Error ? err.message : "the picture could not be read");
+		}
+	});
+}

@@ -15,6 +15,7 @@ One page for what exists today, so nobody has to read the diff to find out.
 | Grab | `src/grab.ts`, `src/titles/routes.ts` | search → refuse/score → best → downloader → `downloads` row |
 | Asks | `src/requests/routes.ts`, `src/stores/asks.ts` | asked → approved → available, or turned down; only the owner decides |
 | Import | `src/importer/`, `src/mediafiles/naming.ts` | plan the move of a finished download into the library, then do it inside the store |
+| Metadata | `src/metadata/client.ts`, `src/library/` | the drive's folders are read as titles (name and year), matched on the metadata server, and kept with poster, rating and description; pictures are proxied so the installation token stays server-side |
 
 ## Endpoints
 
@@ -56,6 +57,9 @@ DELETE /api/v1/requests/:id
 
 POST /api/v1/imports/plan        POST /api/v1/imports/apply
 GET  /api/v1/library/files
+
+POST /api/v1/library/scan        GET  /api/v1/library
+GET  /api/v1/artwork/tmdb/:size/:file
 
 POST /api/cron/tick
 ```
