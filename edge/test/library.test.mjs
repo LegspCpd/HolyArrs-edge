@@ -86,7 +86,11 @@ function ownerApp(extra) {
 	return db;
 }
 
-const signed = (app, path) => app(new Request(`http://edge.test${path}`, { headers: { cookie: `holyarrs_session=${token}` } }));
+const signed = (app, path, init = {}) => {
+	const headers = new Headers(init.headers ?? {});
+	headers.set("cookie", `holyarrs_session=${token}`);
+	return app(new Request(`http://edge.test${path}`, { ...init, headers }));
+};
 
 const store = (files) => ({
 	kind: "openlist",
@@ -146,7 +150,7 @@ test("a scan reads the drive, matches each title and keeps the poster", async ()
 	const anonymous = await app(new Request("http://edge.test/api/v1/library/scan", { method: "POST" }));
 	assert.equal(anonymous.status, 401);
 
-	const scanned = await (await signed(app, "/api/v1/library/scan")).json();
+	const scanned = await (await signed(app, "/api/v1/library/scan", { method: "POST" })).json();
 	assert.equal(scanned.found, 1);
 	assert.equal(scanned.matched, 1);
 	const meta = written.find((entry) => entry.kind === "meta");

@@ -123,10 +123,19 @@ export interface Match {
 	reason: string;
 }
 
+/** Letters, digits and CJK kept; punctuation and spacing become one space on each side. */
+function plain(text: string): string {
+	return text
+		.toLowerCase()
+		.replace(/[^\p{L}\p{N}]+/gu, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+
 /** How close a search answer is to the name on disk: the same name wins, a shared start comes next. */
 export function closeness(name: string, hit: { title: string; original_title?: string }): number {
-	const wanted = name.toLowerCase();
-	const titles = [hit.title, hit.original_title ?? ""].map((title) => title.toLowerCase()).filter(Boolean);
+	const wanted = plain(name);
+	const titles = [hit.title, hit.original_title ?? ""].map(plain).filter(Boolean);
 	if (titles.some((title) => title === wanted)) return 3;
 	if (titles.some((title) => title.includes(wanted) || wanted.includes(title))) return 2;
 	const first = wanted.split(" ")[0] ?? "";
