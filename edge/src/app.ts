@@ -210,7 +210,7 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 
 	let ready: Promise<void> | null = null;
 	const ensureSchema = () => {
-		ready ??= migrate(options.db, MIGRATIONS).catch((err: unknown) => {
+		ready ??= migrate(options.db, MIGRATIONS).then(() => undefined).catch((err: unknown) => {
 			// A cold database or a Neon blip must not poison this instance forever.
 			ready = null;
 			throw err;
