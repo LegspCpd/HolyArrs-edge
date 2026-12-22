@@ -11,7 +11,7 @@ export function resolutionOf(step: string): number {
 
 export interface ViewInput {
 	title: TitleView;
-	metadata: (TitleMetadata & { matched_name: string }) | null;
+	metadata: (TitleMetadata & { matched_name: string; fetched_at?: string }) | null;
 	files: LibraryFile[];
 	posterUrl: string;
 	backdropUrl: string;
