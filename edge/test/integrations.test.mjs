@@ -60,7 +60,7 @@ test("Jellyfin signs with its own header and refreshes the whole library", async
 		{
 			fetchImpl: fakeFetch((path) => {
 				if (path === "/System/Info") return new Response(JSON.stringify({ Version: "10.9.11" }), { status: 200 });
-				return new Response("", { status: 204 });
+				return new Response(null, { status: 204 });
 			}, log),
 		},
 	);
@@ -82,7 +82,7 @@ test("a media server that refuses its token says so", async () => {
 
 test("each alert channel sends what its service expects", async () => {
 	const log = [];
-	const fetchImpl = fakeFetch((path) => new Response("", { status: 204 }), log);
+	const fetchImpl = fakeFetch(() => new Response(null, { status: 204 }), log);
 
 	await sendAlert({ id: 1, kind: "discord", name: "Discord", url: "https://discord.example/api/webhooks/x", token: "", target: "" }, "Added Arrival", { fetchImpl });
 	assert.equal(log[0].url, "https://discord.example/api/webhooks/x");
