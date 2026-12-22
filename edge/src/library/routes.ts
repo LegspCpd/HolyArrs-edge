@@ -13,7 +13,7 @@ import type { ImportGuard } from "../importer/routes";
 
 export interface LibraryOptions {
 	db: Db;
-	storage: Storage;
+	storage?: Storage;
 	core: CoreStore;
 	secret: string;
 	guard: ImportGuard;
@@ -67,6 +67,7 @@ export function registerLibraryRoutes(router: Router, options: LibraryOptions): 
 	router.post(
 		"/api/v1/library/scan",
 		route(async () => {
+			if (!options.storage) return fail(503, "no store is configured: set OPENLIST_URL or BLOB_STORE");
 			const entries = await options.storage.list(root);
 			if (entries.length === 0) return json({ root, found: 0, matched: 0, unmatched: [], note: `nothing is in /${root} yet` });
 			const found = foundTitles(entries);
@@ -120,7 +121,7 @@ export function registerLibraryRoutes(router: Router, options: LibraryOptions): 
 						id: 1,
 						path: `/${root}`,
 						kind: "movie",
-						label: options.storage.kind === "openlist" ? "OpenList" : "Blob",
+						label: options.storage?.kind === "openlist" ? "OpenList" : options.storage ? "Blob" : "Not configured",
 						default_pick_rules_id: null,
 						free_space: -1,
 						health: "ok",

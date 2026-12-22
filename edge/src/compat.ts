@@ -279,6 +279,98 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		route(async () => json({ available: false, version: str(null) })),
 	);
 
+
+	// --- the rest of what the pages ask for, in the shape each page reads -----
+
+	const empty = (shape: Record<string, unknown>) => route(async () => json(shape));
+
+	router.get("/api/v1/settings/status", empty({ status: {}, parts: [], setup_open: false }));
+	router.get("/api/v1/my/profile", route(async (req) => {
+		const rows = await options.db.query<{ id: number | string; name: string; display_name: string; role: string }>("select id, name, display_name, role from users order by id limit 1");
+		const row = rows[0];
+		return json({ id: row ? Number(row.id) : 0, name: row?.name ?? "", display_name: row?.display_name ?? "", avatar: "", role: row?.role ?? "owner", at: new Date().toISOString() });
+	}));
+	router.get("/api/v1/my/follows", empty({ follows: [], items: [] }));
+	router.get("/api/v1/my/watched", empty({ watched: [], items: [] }));
+	router.get("/api/v1/my/calendar-feed", empty({ url: "", items: [] }));
+	router.get("/api/v1/my/alerts", empty({ alerts: [], items: [] }));
+	router.get("/api/v1/my/plugin-links", empty({ links: [] }));
+	router.get("/api/v1/plugin-pages", empty({ pages: [] }));
+	router.get("/api/v1/plugin-widgets", empty({ widgets: [] }));
+	router.get("/api/v1/needs-decision", empty({ items: [], count: 0 }));
+	router.get("/api/v1/collections", empty({ collections: [] }));
+	router.get("/api/v1/tags", empty({ tags: [] }));
+	router.get("/api/v1/holding", empty({ holding: [], count: 0 }));
+	router.get("/api/v1/searches", empty({ searches: [] }));
+	router.get("/api/v1/outside-lists", empty({ lists: [] }));
+	router.get("/api/v1/watch-services", empty({ services: [], region: "CN" }));
+	router.get("/api/v1/media-servers/playback-sources", empty({ sources: [] }));
+	router.get("/api/v1/auth/sessions", empty({ sessions: [] }));
+	router.get("/api/v1/auth/app-tokens", empty({ tokens: [] }));
+	router.get("/api/v1/auth/sso/links", empty({ links: [] }));
+	router.get("/api/v1/auth/media-link", empty({ linked: false }));
+	router.get("/api/v1/auth/plex/my-link", empty({ linked: false }));
+	router.get("/api/v1/library/watched-by-anyone", empty({ titles: [] }));
+	router.get("/api/v1/health/states", empty({ safe_mode: false, states: [] }));
+	router.get("/api/v1/downloads/clients", empty({ clients: ["qbit", "transmission", "sabnzbd", "nzbget"] }));
+	router.get("/api/v1/settings/downloaders", empty({ settings: {} }));
+	router.get("/api/v1/schedules", route(async () => {
+		const rows = await options.db.query<{ name: string; last_run_at: string | null }>("select name, last_run_at from jobs order by name");
+		return json({ schedules: rows.map((row) => ({ name: row.name, at: row.last_run_at, every_minutes: 1440 })) });
+	}));
+	// A live stream this deployment does not run: the page falls back to reading.
+	router.get("/api/v1/live", () => new Response(null, { status: 204 }));
+	router.get("/api/v1/live/interest", () => json({ ok: true }));
+	router.post("/api/v1/asks/limit", empty({ ok: true, limit: 0 }));
+	router.get("/api/v1/asks/limit", empty({ limit: 0, used: 0 }));
+
+	// The library's own reads, from the tables this deployment has.
+	router.get(
+		"/api/v1/library/grid",
+		route(async (req) => {
+			const url = new URL(req.url);
+			const kind = url.searchParams.get("kind") ?? "";
+			const sealed = await options.core.setting("metadata", "installation");
+			const client = new MetadataClient({ ...options.metadata, token: sealed ? open(sealed, options.secret) : "" });
+			const list = await titles.library();
+			const files = new (await import("./stores/library")).LibraryStore(options.db);
+			const out: Record<string, unknown>[] = [];
+			for (const title of list) {
+				if (kind && title.kind !== kind) continue;
+				const own = await files.forTitle(title.id);
+				const { titleView } = await import("./titles/view");
+				out.push(
+					titleView({
+						title,
+						metadata: title.metadata,
+						files: own,
+						posterUrl: title.metadata?.poster_path ? `/api/v1/artwork/tmdb/w500/${title.metadata.poster_path.replace(/^\/+/, "")}` : "",
+						backdropUrl: title.metadata?.backdrop_path ? `/api/v1/artwork/tmdb/w780/${title.metadata.backdrop_path.replace(/^\/+/, "")}` : "",
+					}),
+				);
+			}
+			void client;
+			return json({ titles: out, total: out.length });
+		}),
+	);
+
+	router.get(
+		"/api/v1/titles/owned",
+		route(async () => {
+			const rows = await options.db.query<{ id: number | string; tmdb: string }>("select id, tmdb from titles where folder <> ''");
+			return json({ titles: rows.map((row) => ({ id: Number(row.id), tmdb: row.tmdb })), owned: rows.length });
+		}),
+	);
+
+	router.get(
+		"/api/v1/imports",
+		route(async (req) => {
+			const limit = Number(new URL(req.url).searchParams.get("limit") ?? 100);
+			const files = new (await import("./stores/library")).LibraryStore(options.db);
+			return json({ imports: await files.recent(Number.isFinite(limit) ? limit : 100) });
+		}),
+	);
+
 	// Explore's first paint: rows of cards straight from the metadata server.
 	router.get(
 		"/api/v1/explore/head",

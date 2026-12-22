@@ -413,9 +413,9 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 
 	if (options.storage) registerImportRoutes(router, options.db, options.storage, ownerOnly);
 	registerMediaServerRoutes(router, options.db, options.secret, ownerOnly);
-	if (options.storage) {
-		registerLibraryRoutes(router, { db: options.db, storage: options.storage, core, secret: options.secret, guard: ownerOnly, metadata: { fetchImpl: options.fetchImpl } });
-	}
+	// The library's pages read the rows whatever the store is doing; only the
+	// scan and the import need one, and they say so plainly when there is none.
+	registerLibraryRoutes(router, { db: options.db, ...(options.storage ? { storage: options.storage } : {}), core, secret: options.secret, guard: ownerOnly, metadata: { fetchImpl: options.fetchImpl } });
 	registerAlertRoutes(router, options.db, options.secret, ownerOnly);
 
 	registerRequestRoutes(router, options.db, async (req) => {
