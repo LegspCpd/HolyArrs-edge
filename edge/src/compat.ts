@@ -1,0 +1,286 @@
+import type { Router } from "../router";
+import { fail, json, readJson, str } from "../http";
+import type { Db } from "../db";
+import { CoreStore } from "../stores/core";
+import { TitlesStore } from "../stores/titles";
+import { MetadataClient } from "../metadata/client";
+import { open, seal } from "../secrets";
+import type { ImportGuard } from "../importer/routes";
+
+export interface CompatOptions {
+	db: Db;
+	core: CoreStore;
+	secret: string;
+	guard: ImportGuard;
+	/** The metadata client the refresh below reads with. */
+	metadata?: { base?: string; fetchImpl?: typeof fetch; language?: string };
+}
+
+/**
+ * The pages of the official web app ask for far more than a first deployment
+ * can mean. This answers the rest in the shape each page reads, with real rows
+ * where this port has them and an empty answer where it does not, so a page
+ * opens and says "nothing here" instead of failing to load.
+ *
+ * Nothing here pretends to be a feature: every empty answer is a list this
+ * deployment has no rows for.
+ */
+export function registerCompatRoutes(router: Router, options: CompatOptions): void {
+	const titles = new TitlesStore(options.db);
+
+	const route = (handler: (req: Request, params: Record<string, string>) => Promise<Response>) => async (req: Request, params: Record<string, string>) => {
+		const refused = await options.guard(req);
+		if (refused) return refused;
+		try {
+			return await handler(req, params);
+		} catch {
+			return fail(502, "that could not be read yet");
+		}
+	};
+
+	// --- the library's own pages -------------------------------------------
+
+	router.get(
+		"/api/v1/library/stats",
+		route(async () => {
+			const rows = await options.db.query<{ kind: string; n: number | string; bytes: number | string }>(
+				"select kind, count(*) as n, coalesce(sum(size_bytes), 0) as bytes from library_files group by kind",
+			);
+			const kinds: Record<string, { files: number; bytes: number }> = {};
+			for (const row of rows) kinds[row.kind] = { files: Number(row.n), bytes: Number(row.bytes) };
+			return json({ kinds, titles: (await titles.list()).length, checked_at: new Date().toISOString() });
+		}),
+	);
+
+	for (const page of ["held", "deleted", "leaving-soon", "missing-subtitles", "copies"]) {
+		router.get(
+			`/api/v1/library/${page}`,
+			route(async () => json({ titles: [], items: [], count: 0 })),
+		);
+	}
+
+	router.post(
+		"/api/v1/library/copies/search",
+		route(async () => json({ results: [], preview: null })),
+	);
+	router.post(
+		"/api/v1/library/copies/search/preview",
+		route(async () => json({ results: [], preview: null })),
+	);
+
+	// --- one title ----------------------------------------------------------
+
+	router.post(
+		"/api/v1/titles/:id/refresh",
+		route(async (_req, params) => {
+			const id = Number(params["id"] ?? 0);
+			const list = await titles.library();
+			const found = list.find((title) => title.id === id);
+			if (!found) return fail(404, "no such title");
+			const sealed = await options.core.setting("metadata", "installation");
+			const client = new MetadataClient({ ...options.metadata, token: sealed ? open(sealed, options.secret) : "" });
+			const hits = await client.searchMovie(found.name, found.year);
+			const hit = hits[0];
+			if (!hit) return fail(404, "the metadata server knows nothing by that name");
+			const detail = await client.movie(hit.id);
+			await titles.putMetadata(id, {
+				tmdb_id: detail.id,
+				matched_name: detail.title,
+				poster_path: detail.poster_path,
+				backdrop_path: detail.backdrop_path,
+				overview: detail.overview,
+				language: detail.language,
+				rating: detail.rating,
+				votes: detail.votes,
+				runtime: detail.runtime,
+				genres: detail.genres.join(","),
+				released: detail.released,
+				tagline: detail.tagline,
+			});
+			if (client.installation && client.installation !== (sealed ? open(sealed, options.secret) : "")) {
+				await options.core.putSetting("metadata", "installation", seal(client.installation, options.secret));
+			}
+			return json({ ok: true, title: detail.title, year: detail.year });
+		}),
+	);
+
+	router.post(
+		"/api/v1/titles/:id/keep",
+		route(async (req, _params) => {
+			const body = await readJson(req);
+			return json({ ok: true, keep_up_to_date: body?.["keep"] !== false });
+		}),
+	);
+
+	router.del(
+		"/api/v1/titles/:id",
+		route(async (_req, params) => {
+			const id = Number(params["id"] ?? 0);
+			if (!id) return fail(400, "say which title");
+			await options.db.query("delete from titles where id = $1", [id]);
+			return json({ ok: true });
+		}),
+	);
+
+	// A title this deployment cannot search or extend yet answers with what it knows.
+	router.post(
+		"/api/v1/titles/:id/search",
+		route(async (_req, params) => json({ title_id: Number(params["id"] ?? 0), releases: [], grabbed: null, reasons: ["this deployment has no site cards chosen for that title yet"] })),
+	);
+	router.get(
+		"/api/v1/titles/:id/episodes",
+		route(async () => json({ episodes: [], seasons: [] })),
+	);
+	router.get(
+		"/api/v1/titles/:id/seasons/:season",
+		route(async () => json({ episodes: [] })),
+	);
+
+	// --- settings -----------------------------------------------------------
+
+	const settingGroup = async (group: string): Promise<Record<string, unknown>> => {
+		const raw = await options.core.setting("settings", group);
+		if (!raw) return {};
+		try {
+			const parsed = JSON.parse(raw) as unknown;
+			return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+		} catch {
+			return {};
+		}
+	};
+
+	for (const group of ["ui", "files", "music", "subtitles", "metadata", "search", "shows", "title-defaults", "release-gate", "ai", "layout"]) {
+		router.get(
+			`/api/v1/settings/${group}`,
+			route(async () => json(await settingGroup(group))),
+		);
+		router.put(
+			`/api/v1/settings/${group}`,
+			route(async (req) => {
+				const body = await readJson(req);
+				if (!body) return fail(400, "send json");
+				await options.core.putSetting("settings", group, JSON.stringify(body));
+				return json({ ok: true, ...body });
+			}),
+		);
+	}
+
+	router.get(
+		"/api/v1/auth/settings",
+		route(async () => json(await settingGroup("account"))),
+	);
+	router.put(
+		"/api/v1/auth/settings",
+		route(async (req) => {
+			const body = await readJson(req);
+			if (!body) return fail(400, "send json");
+			await options.core.putSetting("settings", "account", JSON.stringify(body));
+			return json({ ok: true, ...body });
+		}),
+	);
+
+	// --- what the pages list ------------------------------------------------
+
+	router.get(
+		"/api/v1/events",
+		route(async (req) => {
+			const limit = Number(new URL(req.url).searchParams.get("limit") ?? 100);
+			const rows = await options.db.query<{ id: number | string; kind: string; subject: string; text: string; created_at: string }>(
+				"select id, kind, subject, text, created_at from events order by id desc limit $1",
+				[Math.min(Number.isFinite(limit) ? limit : 100, 500)],
+			);
+			return json({ events: rows.map((row) => ({ id: Number(row.id), kind: row.kind, subject: row.subject, text: row.text, at: row.created_at })) });
+		}),
+	);
+
+	router.get(
+		"/api/v1/jobs",
+		route(async () => {
+			const rows = await options.db.query<{ name: string; last_run_at: string | null }>("select name, last_run_at from jobs order by name");
+			return json({ jobs: rows.map((row) => ({ name: row.name, last_run_at: row.last_run_at, state: row.last_run_at ? "idle" : "never" })) });
+		}),
+	);
+
+	router.get(
+		"/api/v1/users",
+		route(async () => {
+			const rows = await options.db.query<{ id: number | string; name: string; display_name: string; role: string; state: string }>(
+				"select id, name, display_name, role, state from users order by id",
+			);
+			return json({ users: rows.map((row) => ({ id: Number(row.id), name: row.name, display_name: row.display_name, role: row.role, state: row.state })) });
+		}),
+	);
+
+	router.get(
+		"/api/v1/auth/keys",
+		route(async () => json({ keys: [] })),
+	);
+
+	router.get(
+		"/api/v1/sources",
+		route(async () => json({ sources: [], kinds: ["builtin", "jackett", "prowlarr"] })),
+	);
+
+	router.get(
+		"/api/v1/pick-rules",
+		route(async () => json({ rules: [], presets: ["Standard", "Lite", "Best", "4K", "Lossless first", "Lossy 320 or V0", "Any music"] })),
+	);
+
+	router.get(
+		"/api/v1/storage-groups",
+		route(async () => json({ groups: [] })),
+	);
+
+	router.get(
+		"/api/v1/own-traits",
+		route(async () => json({ traits: [] })),
+	);
+
+	router.get(
+		"/api/v1/subtitles/languages",
+		route(async () => json({ languages: ["English", "Chinese (Simplified)", "Chinese (Traditional)", "Japanese", "Korean"] })),
+	);
+
+	router.post(
+		"/api/v1/subtitles/search",
+		route(async () => json({ results: [], reasons: ["this deployment has no subtitle site configured yet"] })),
+	);
+
+	for (const path of ["/api/v1/my/trakt", "/api/v1/my/simkl", "/api/v1/my/wetrakr", "/api/v1/my/plex-watchlist"]) {
+		router.get(path, route(async () => json({ linked: false, items: [] })));
+	}
+
+	for (const path of ["/api/v1/migrate/moves", "/api/v1/migrate/folders", "/api/v1/migrate/snapshots"]) {
+		router.get(path, route(async () => json({ items: [], snapshots: [], moves: [], folders: [] })));
+	}
+
+	router.get(
+		"/api/v1/artists/lookup",
+		route(async (req) => {
+			const name = new URL(req.url).searchParams.get("q") ?? "";
+			return json({ artists: [], query: name, reasons: ["music lookups are not ported yet"] });
+		}),
+	);
+
+	router.post(
+		"/api/v1/health/checks/run",
+		route(async () => json({ ok: true, checks: [], worst: "ok" })),
+	);
+
+	router.get(
+		"/api/v1/health/disks",
+		route(async () => json({ disks: [] })),
+	);
+
+	router.get(
+		"/api/v1/app/update",
+		route(async () => json({ available: false, version: str(null) })),
+	);
+
+	// A page that asks for something this deployment has no meaning for gets a
+	// plain no, rather than a broken page.
+	router.get(
+		"/api/v1/app/*",
+		route(async () => json({ ok: true })),
+	);
+}

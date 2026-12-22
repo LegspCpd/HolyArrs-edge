@@ -3,6 +3,7 @@ export * from "./alerts/routes";
 export * from "./app";
 export * from "./auth";
 export * from "./catalogs";
+export * from "./compat";
 export * from "./db";
 export * from "./downloads/clients";
 export * from "./downloads/routes";

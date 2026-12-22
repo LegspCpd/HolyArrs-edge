@@ -9,6 +9,7 @@ import { clearCookie, cookieValue, fail, json, readJson, SESSION_COOKIE, setCook
 import { DEFAULT_MIN_PASSWORD_LENGTH, hashPassword, nameProblem, newSessionToken, passwordProblem, sessionSecret, verifyPassword } from "./auth";
 import { catalogCounters, languageCatalog, pluginCatalog, siteCards, themeCatalog, themeFile } from "./catalogs";
 import { BUNDLED_LANGUAGES, isBundled, packPath } from "./languages";
+import { registerCompatRoutes } from "./compat";
 import { registerDownloadRoutes } from "./downloads/routes";
 import { registerAlertRoutes } from "./alerts/routes";
 import { registerImportRoutes } from "./importer/routes";
@@ -383,6 +384,14 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		await core.heartbeat("tick");
 		return json({ ok: true, started });
 	});
+
+	// --- everything else the pages ask for --------------------------------
+
+	const anyUser = async (req: Request): Promise<Response | null> => {
+		const session = await sessionFrom(req);
+		return session ? null : fail(401, "sign in first");
+	};
+	registerCompatRoutes(router, { db: options.db, core, secret: options.secret, guard: anyUser, metadata: { fetchImpl: options.fetchImpl } });
 
 	// --- database first, then requests ------------------------------------
 
