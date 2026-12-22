@@ -29,9 +29,9 @@ Every module of the original Go app, what it does, and what it becomes here. Sta
 | `sources` | Indexers, Jackett/Prowlarr bridge, release search | 11 built-in site cards bundled; card-driven search is **straight** (fetch + readers); the bridge is **straight** | next |
 | `mediafiles` | titles, items, quality rules, naming, data packs | plain SQL + rules, no disk | **straight**, biggest single piece |
 | `downloads` | qBittorrent/Transmission/SABnzbd/NZBGet clients, queue, path maps, tags | client HTTP APIs and the queue are **straight**; path maps and "seen files" lose meaning without a local disk | **straight** for the queue, **rework** for path maps |
-| `importer` | unpack, tag, match, place a finished file | needs to read and write the media files, and to run `7z`/`rar` | **blocked** without a companion host |
-| `library` | library folders, adopting, renaming on disk | same as `importer` | **blocked** without a companion host |
-| `subtitles` | subtitle languages, sites, matching, saving | searching is **straight**; saving into the library folder is **blocked** | partly |
+| `importer` | unpack, tag, match, place a finished file | the file work becomes OpenList calls (move, rename, copy) once the library lives in the bucket; unpacking streams through the function's `/tmp`, and what cannot run in 120 s is handed to an OpenList side task | **rework**, decision taken: OpenList is the library |
+| `library` | library folders, adopting, renaming on disk | folders become OpenList paths under the store root; adopting a folder is `list` plus `stat` | **rework**, decision taken: OpenList is the library |
+| `subtitles` | subtitle languages, sites, matching, saving | searching is **straight**; saving writes the subtitle into the OpenList bucket next to its file | **straight** on top of the store |
 | `mediaservers` | tell Plex/Jellyfin/Emby to look again | HTTP | **straight** |
 | `alerts` | Discord/Telegram/Pushover/webhooks | HTTP | **straight** |
 | `metadata` | the metadata server client, ratings, trailers | HTTP | **straight** |
@@ -41,7 +41,7 @@ Every module of the original Go app, what it does, and what it becomes here. Sta
 | `movies`, `shows`, `music` | the three libraries' logic | SQL + HTTP | **straight** |
 | `arrapi` | the Sonarr/Radarr-style API | stateless HTTP | **straight** |
 | `backups` | zipped config folder backups | becomes Postgres dumps plus a Blob namespace | **rework** |
-| `storage` | what the config folder holds, limits, clearing | becomes Blob and OpenList inventory | **rework** |
+| `storage` | what the config folder holds, limits, clearing | `edge/src/storage`: an OpenList-Worker bucket for library files and EdgeOne Blob for the deployment's own objects, behind one interface with the owner-only routes in `storage/routes.ts` | done (foundation) |
 | `health` | health checks, the doctor, the support bundle | checks are **straight**; the bundle collects Blob objects instead of files | partly |
 | `migrate` | importing from Sonarr/Radarr/Lidarr | reads another app's API only | **straight** |
 | `updates` | signed update list for the app binary | there is no binary to update; the platform deploys the code | dropped |
@@ -49,13 +49,13 @@ Every module of the original Go app, what it does, and what it becomes here. Sta
 | `ai` | AI app connections (held back) | HTTP | **straight** |
 | `jobs` | the job queue and its loops | `schedules` for daily work, `/api/cron/tick` for maintenance, and a tick piggybacked on API traffic for the rest; a companion cron (GitHub Actions `schedule` or the OpenList host) for minute-level polling | **rework** |
 
-## The two things an edge platform cannot host
+## What an edge platform cannot host on its own
 
-**1. Files on the owner's disk (`importer`, `library`, `subtitles` writes, unpack).** The app's job is to rename, unpack and place media files that a Downloader wrote to disk. EdgeOne has no access to that disk, and no `7z`/`unrar`. Three ways out, and the port needs one chosen:
+**1. Files on the owner's disk (`importer`, `library`, `subtitles` writes, unpack).** The app's job is to rename, unpack and place media files that a Downloader wrote to disk. EdgeOne has no access to that disk, and no `7z`/`unrar`.
 
-- a small **companion agent** (Go binary, one container, or even the existing plugin mechanism on a Linux box) that does the file work and calls the API back;
-- **OpenList as the library**: files live in an OpenList-Worker bucket, so renaming and moving become OpenList API calls, and unpacking streams through the 120 s function with `/tmp`;
-- **downloads-only mode**: the app manages sources, requests and downloaders, and another tool does import.
+**Decided: OpenList is the library.** Files live in an OpenList-Worker bucket, so renaming, moving and copying are `/api/fs/move`, `/api/fs/rename` and `/api/fs/copy`; `list` and `stat` are what adopting a folder means; uploading a subtitle is one `PUT /api/fs/put`. Unpacking is the one piece that still needs compute: an archive streams through the function's `/tmp` with a 120 s budget, and anything larger is handed to an OpenList side task.
+
+What that leaves for a Downloader on the owner's machine is the gap between "finished on disk" and "in the bucket": a small companion uploader, or a Downloader that already writes through an OpenList-mounted path. That is a deployment choice, not a rewrite of this API.
 
 **2. The plugin binary sandbox.** Published plugins are Linux executables run under seccomp with cgroups and a network lock. A Cloud Function cannot start a process. What survives unchanged: the catalog, the permission model, the approval flow, the hooks over HTTP. What must change: a plugin becomes either a **built-in TypeScript module** compiled into the function, or a **remote plugin** (its own deployment) that the function calls — the hook contract already is plain HTTP with a bearer token, so a remote plugin is a small change to how a plugin is started, not to how it talks.
 

@@ -6,3 +6,5 @@ export * from "./http";
 export * from "./router";
 export * from "./stores/accounts";
 export * from "./stores/core";
+export * from "./storage";
+export * from "./storage/routes";

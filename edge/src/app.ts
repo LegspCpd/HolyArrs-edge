@@ -8,6 +8,8 @@ import { Router } from "./router";
 import { clearCookie, cookieValue, fail, json, readJson, SESSION_COOKIE, setCookie, str, text, type Clock, realClock } from "./http";
 import { DEFAULT_MIN_PASSWORD_LENGTH, hashPassword, nameProblem, newSessionToken, passwordProblem, sessionSecret, verifyPassword } from "./auth";
 import { catalogCounters, languageCatalog, pluginCatalog, siteCards, themeCatalog, themeFile } from "./catalogs";
+import { registerStorageRoutes } from "./storage/routes";
+import type { Storage } from "./storage/types";
 
 export interface AppOptions {
 	db: Db;
@@ -17,6 +19,8 @@ export interface AppOptions {
 	version?: string;
 	/** Behind an https proxy the cookie is Secure. */
 	secureCookies?: boolean;
+	/** Where library files, artwork and backups live. Without one the store routes do not exist. */
+	storage?: Storage;
 }
 
 export interface Session {
@@ -196,6 +200,19 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 	});
 
 	router.get("/api/v1/addons/indexers", () => json({ cards: siteCards(), counters: catalogCounters() }));
+
+	// --- the store (OpenList-Worker or EdgeOne Blob) -----------------------
+
+	if (options.storage) {
+		const storage = options.storage;
+		registerStorageRoutes(router, storage, async (req) => {
+			const session = await sessionFrom(req);
+			if (!session) return fail(401, "sign in first");
+			const row = await accounts.userById(session.userId);
+			if (!row || (row.role !== "owner" && row.role !== "admin")) return fail(403, "only the owner may use the store");
+			return null;
+		});
+	}
 
 	// --- the tick a scheduled task drives ----------------------------------
 

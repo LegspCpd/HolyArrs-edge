@@ -12,7 +12,8 @@
 		"edge:test": "node --test edge/test/*.test.mjs"
 	},
 	"dependencies": {
-		"@neondatabase/serverless": ">=1.0.0"
+		"@neondatabase/serverless": ">=1.0.0",
+		"@edgeone/pages-blob": ">=1.0.0"
 	},
 	"devDependencies": {
 		"@types/node": ">=22.0.0",
