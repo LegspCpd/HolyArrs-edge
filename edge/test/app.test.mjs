@@ -93,7 +93,10 @@ test("the add-on endpoints serve the bundled lists", async () => {
 	assert.ok(languages.languages.length > 1);
 
 	const themes = await (await call(handler, "/api/v1/my/themes")).json();
-	assert.ok(themes.themes.length >= 5);
+	assert.equal(themes.themes.length, 0, "no saved themes on a fresh install");
+	assert.equal(themes.max, 50);
+	assert.ok(themes.packs.length >= 5);
+	assert.equal(themes.packs[0].theme.format, 1);
 
 	const cards = await (await call(handler, "/api/v1/addons/indexers")).json();
 	assert.ok(cards.cards.length >= 11);
@@ -103,11 +106,23 @@ test("the add-on endpoints serve the bundled lists", async () => {
 	assert.equal((await call(handler, "/api/v1/public/themes/nope")).status, 404);
 });
 
-test("the cron tick needs its secret when one is set", async () => {
+test("the cron tick clears expired sessions and records the run", async () => {
 	const db = stubDb();
-	const handler = createApp({ db, secret: "s", cronSecret: "cron-secret" });
-	assert.equal((await call(handler, "/api/cron/tick", { method: "POST" })).status, 401);
-	const ok = await call(handler, "/api/cron/tick", { method: "POST", headers: { "x-cron-secret": "cron-secret" } });
+	const handler = createApp({ db, secret: "s" });
+	const ok = await call(handler, "/api/cron/tick", { method: "POST" });
 	assert.equal(ok.status, 200);
 	assert.ok(db.calls.some((entry) => entry.sql.includes("delete from sessions")));
+	assert.ok(db.calls.some((entry) => entry.sql.includes("insert into jobs")));
+});
+
+test("a database that is down answers 503 and recovers", async () => {
+	let down = true;
+	const db = stubDb(() => {
+		if (down) throw new Error("connection refused");
+		return [];
+	});
+	const handler = createApp({ db, secret: "s" });
+	assert.equal((await call(handler, "/api/v1/plugins")).status, 503);
+	down = false;
+	assert.equal((await call(handler, "/api/v1/plugins")).status, 200);
 });

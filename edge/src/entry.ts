@@ -27,7 +27,6 @@ export function onRequest(context: EventContext): Promise<Response> {
 		app = createApp({
 			db: neonDb(url),
 			secret,
-			cronSecret: env["CRON_SECRET"],
 			version: env["APP_VERSION"],
 			secureCookies: env["INSECURE_COOKIES"] !== "1",
 		});

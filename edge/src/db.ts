@@ -44,7 +44,12 @@ export interface Migration {
 	sql: string;
 }
 
-/** Applies each migration once, in name order. */
+/**
+ * Applies each migration once, in name order. Every migration is written with
+ * `create … if not exists` and its record is inserted with `on conflict do
+ * nothing`, so two cold instances starting at once both finish: neither holds a
+ * lock the other needs.
+ */
 export async function migrate(db: Db, migrations: Migration[]): Promise<string[]> {
 	await db.exec([
 		`create table if not exists edge_migrations (
@@ -52,12 +57,13 @@ export async function migrate(db: Db, migrations: Migration[]): Promise<string[]
 			applied_at timestamptz not null default now()
 		)`,
 	]);
-	const rows = await db.query<{ name: string }>("select name from edge_migrations order by name");
+	const rows = await db.query<{ name: string }>("select name from edge_migrations");
 	const done = new Set(rows.map((row) => row.name));
 	const applied: string[] = [];
 	for (const migration of [...migrations].sort((a, b) => a.name.localeCompare(b.name))) {
 		if (done.has(migration.name)) continue;
-		await db.exec([migration.sql, "insert into edge_migrations (name) values ($1)"].map((s) => s.replace("$1", `'${migration.name}'`)));
+		await db.exec([migration.sql]);
+		await db.query("insert into edge_migrations (name) values ($1) on conflict (name) do nothing", [migration.name]);
 		applied.push(migration.name);
 	}
 	return applied;

@@ -4,7 +4,7 @@
 	"installCommand": "npm install --no-audit --no-fund && npm --prefix app/frontend ci",
 	"buildCommand": "node edge/scripts/build.mjs",
 	"outputDirectory": "app/frontend/dist",
-	"nodeVersion": "22.11.0",
+	"nodeVersion": "24.11.0",
 	"rewrites": [{ "source": "/*", "destination": "/index.html" }],
 	"headers": [
 		{

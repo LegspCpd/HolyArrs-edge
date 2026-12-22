@@ -10,6 +10,10 @@ create table if not exists users (
 	updated_at timestamptz not null default now()
 );
 
+-- The owner is one row: two setup calls racing at a cold start elect one, and
+-- the other insert fails here instead of making a second owner.
+create unique index if not exists users_single_owner on users (role) where role = 'owner';
+
 create table if not exists sessions (
 	id text primary key,
 	user_id bigint not null references users (id) on delete cascade,

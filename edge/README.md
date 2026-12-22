@@ -42,7 +42,6 @@ Set these on the EdgeOne project (Project settings → Environment variables):
 |---|---|---|
 | `DATABASE_URL` | yes | Neon pooled connection string (`postgresql://…?sslmode=require`). The driver speaks SQL over HTTPS, so no pool is held. |
 | `SESSION_SECRET` | yes | Signs session rows and cookies; 32+ random characters. Changing it signs everyone out. |
-| `CRON_SECRET` | no | When set, `/api/cron/tick` needs `x-cron-secret: <value>`. Set it once a scheduled task exists. |
 | `APP_VERSION` | no | Shown by `/api/v1/meta`; defaults to `0.0.0-edge`. |
 | `OPENLIST_URL`, `OPENLIST_TOKEN` | later | The OpenList-Worker instance that holds library files (see the port map). |
 | `INSECURE_COOKIES` | no | `1` only for plain-http testing; cookies are `Secure` otherwise. |
