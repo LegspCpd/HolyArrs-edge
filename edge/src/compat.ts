@@ -6,6 +6,8 @@ import { TitlesStore } from "./stores/titles";
 import { MetadataClient } from "./metadata/client";
 import { open, seal } from "./secrets";
 import type { ImportGuard } from "./importer/routes";
+import { DownloadersStore } from "./stores/downloaders";
+import { clientFor } from "./downloads/clients";
 
 export interface CompatOptions {
 	db: Db;
@@ -425,10 +427,54 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		}),
 	);
 
-	// The download page's own view: every downloader's queue in one list.
+	// The download page's own view: every downloader's queue in one list, read
+	// from the clients each time so it is what they say, not what was recorded.
 	router.get(
 		"/api/v1/downloads/view",
-		route(async () => json({ items: [], groups: [], downloaders: [] })),
+		route(async () => {
+			const store = new DownloadersStore(options.db);
+			const list = await store.list();
+			const downloads: Record<string, unknown>[] = [];
+			let id = 0;
+			for (const one of list) {
+				const record = await store.record(one.id);
+				if (!record) continue;
+				let items: Awaited<ReturnType<ReturnType<typeof clientFor>["list"]>> = [];
+				try {
+					items = await clientFor({ ...record, password: open(record.password, options.secret) }).list();
+				} catch {
+					// A downloader that cannot be reached leaves the others alone.
+					continue;
+				}
+				for (const item of items) {
+					id += 1;
+					const done = item.progress >= 1 || /seed|complete|finished|done/i.test(item.state);
+					downloads.push({
+						id,
+						state: item.state,
+						label: item.state,
+						text: item.name,
+						progress: item.progress,
+						speed: 0,
+						eta: 0,
+						active: !done,
+						seeding: done && /seed/i.test(item.state),
+						phase: done ? "done" : "downloading",
+						name: item.name,
+						title: item.name,
+						version: "standard",
+						downloader: one.name,
+						downloader_kind: one.kind,
+						protocol: "torrent",
+						size: item.size,
+						updated_at: new Date().toISOString(),
+						can_act: true,
+						client_id: item.id,
+					});
+				}
+			}
+			return json({ downloads, downloaders: list.map((one) => ({ id: one.id, name: one.name, kind: one.kind })) });
+		}),
 	);
 
 	// A page that asks for something this deployment has no meaning for gets a
