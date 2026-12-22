@@ -110,8 +110,8 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 			min_password_length: DEFAULT_MIN_PASSWORD_LENGTH,
 			theme: { id: "holyarrs", mode: "system", accent: "", colour_blind: false },
 		};
-		const firstRun = await core.setting("accounts", "first_run_done");
-		if (owner && firstRun !== "1") out["setup_open"] = true;
+		// The first-run wizard is not on edge yet, so `setup_open` is never set:
+		// announcing it makes the sign-in page render a wizard that cannot finish.
 		return json(out);
 	});
 
