@@ -104,6 +104,28 @@ export function registerLibraryRoutes(router: Router, options: LibraryOptions): 
 		}),
 	);
 
+	// The folder the library lives in, in the shape the pages read. On edge there
+	// is one: the store's library root.
+	router.get(
+		"/api/v1/library-folders",
+		route(async () =>
+			json({
+				library_folders: [
+					{
+						id: 1,
+						path: `/${root}`,
+						kind: "movie",
+						label: options.storage.kind === "openlist" ? "OpenList" : "Blob",
+						default_pick_rules_id: null,
+						free_space: -1,
+						health: "ok",
+						health_reason: "",
+					},
+				],
+			}),
+		),
+	);
+
 	// The Library grid: every title a scan found, in the shape the page draws.
 	router.get(
 		"/api/v1/titles",
