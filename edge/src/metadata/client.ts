@@ -110,6 +110,12 @@ export class MetadataClient {
 		return (answer.results ?? []).map((row) => hitOf(row));
 	}
 
+	/** A TMDB list such as `trending/movie/week` or `movie/popular`, as cards. */
+	async list(path: string, query: Record<string, string> = {}): Promise<MovieHit[]> {
+		const answer = await this.read<{ results?: Array<Record<string, unknown>> }>(`/${path.replace(/^\/+/, "")}`, query);
+		return (answer.results ?? []).map((row) => hitOf(row));
+	}
+
 	async movie(id: number): Promise<MovieDetail> {
 		const row = await this.read<Record<string, unknown>>(`/movie/${id}`, {
 			append_to_response: "credits,images,release_dates",

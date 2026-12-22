@@ -277,6 +277,54 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		route(async () => json({ available: false, version: str(null) })),
 	);
 
+	// Explore's first paint: rows of cards straight from the metadata server.
+	router.get(
+		"/api/v1/explore/head",
+		route(async (req) => {
+			const type = new URL(req.url).searchParams.get("type") ?? "all";
+			const sealed = await options.core.setting("metadata", "installation");
+			const client = new MetadataClient({ ...options.metadata, token: sealed ? open(sealed, options.secret) : "" });
+			const picture = (path: string, size: string) => (path ? `/api/v1/artwork/tmdb/${size}/${path.replace(/^\/+/, "")}` : null);
+			const card = (hit: { id: number; title: string; year: number | null; poster_path: string; backdrop_path: string; overview: string; language: string; score: number }, kind: "movie" | "show") => ({
+				tmdb_id: String(hit.id),
+				kind,
+				name: hit.title,
+				year: hit.year ?? undefined,
+				poster: picture(hit.poster_path, "w500"),
+				backdrop: picture(hit.backdrop_path, "w780"),
+				overview: hit.overview,
+				genres: [],
+				in_library: false,
+			});
+			const rows: Array<{ id: string; type: string; title: string; items: unknown[] }> = [];
+			try {
+				if (type !== "shows") {
+					const week = await client.list("trending/movie/week");
+					if (week.length > 0) rows.push({ id: "trending_movies", type: "trending", title: "Trending films this week", items: week.slice(0, 20).map((hit) => card(hit, "movie")) });
+					const popular = await client.list("movie/popular");
+					if (popular.length > 0) rows.push({ id: "popular_movies", type: "popular", title: "Popular films", items: popular.slice(0, 20).map((hit) => card(hit, "movie")) });
+				}
+				if (type !== "movies") {
+					const week = await client.list("trending/tv/week");
+					if (week.length > 0) rows.push({ id: "trending_shows", type: "trending", title: "Trending shows this week", items: week.slice(0, 20).map((hit) => card(hit, "show")) });
+				}
+			} catch {
+				// The metadata server being unreachable leaves the page with no rows, not an error.
+			}
+			return json({ seeds: 0, tail_cap: 0, tail_rows: 0, head: rows, rows });
+		}),
+	);
+
+	router.get(
+		"/api/v1/explore/tail",
+		route(async (req) => json({ page: Number(new URL(req.url).searchParams.get("page") ?? 1), more: false, rows: [] })),
+	);
+
+	router.get(
+		"/api/v1/explore/counts",
+		route(async () => json({ counts: {}, total: 0 })),
+	);
+
 	// Every part of the app is on, including the ones a self-hosted build holds back.
 	router.get(
 		"/api/v1/parts",
