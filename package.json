@@ -13,7 +13,7 @@
 	},
 	"dependencies": {
 		"@neondatabase/serverless": ">=1.0.0",
-		"@edgeone/pages-blob": ">=1.0.0"
+		"@edgeone/pages-blob": ">=0.0.21"
 	},
 	"devDependencies": {
 		"@types/node": ">=22.0.0",
