@@ -36,3 +36,4 @@ export * from "./stores/titles";
 export * from "./storage";
 export * from "./storage/routes";
 export * from "./titles/routes";
+export * from "./titles/view";

@@ -35,11 +35,6 @@ export function registerGrabRoutes(router: Router, db: Db, secret: string, guard
 		}
 	};
 
-	router.get(
-		"/api/v1/titles",
-		route(async () => json({ titles: await titles.list() })),
-	);
-
 	router.post(
 		"/api/v1/titles",
 		route(async (req) => {

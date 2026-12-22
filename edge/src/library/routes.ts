@@ -4,6 +4,8 @@ import type { Db } from "../db";
 import type { Storage } from "../storage/types";
 import type { CoreStore } from "../stores/core";
 import { TitlesStore } from "../stores/titles";
+import { LibraryStore } from "../stores/library";
+import { titleView } from "../titles/view";
 import { bestMatch, foundTitles } from "./scan";
 import { MetadataClient, MetadataError } from "../metadata/client";
 import { open, seal } from "../secrets";
@@ -29,6 +31,7 @@ const INSTALLATION = "installation";
  */
 export function registerLibraryRoutes(router: Router, options: LibraryOptions): void {
 	const titles = new TitlesStore(options.db);
+	const files = new LibraryStore(options.db);
 	const root = (options.root ?? "library").replace(/^\/+|\/+$/g, "");
 
 	/** The metadata client for this deployment, registering once and keeping the token sealed. */
@@ -98,6 +101,56 @@ export function registerLibraryRoutes(router: Router, options: LibraryOptions): 
 			}
 			await remember(meta, before);
 			return json({ root, found: found.length, matched, unmatched });
+		}),
+	);
+
+	// The Library grid: every title a scan found, in the shape the page draws.
+	router.get(
+		"/api/v1/titles",
+		route(async (req) => {
+			const url = new URL(req.url);
+			const kind = (url.searchParams.get("kind") ?? "").trim();
+			const meta = await client();
+			const before = meta.installation;
+			const list = await titles.library();
+			const out: Record<string, unknown>[] = [];
+			for (const title of list) {
+				if (kind && title.kind !== kind) continue;
+				const own = await files.forTitle(title.id);
+				out.push(
+					titleView({
+						title,
+						metadata: title.metadata,
+						files: own,
+						posterUrl: title.metadata?.poster_path ? meta.imageUrl(title.metadata.poster_path, "w500") : "",
+						backdropUrl: title.metadata?.backdrop_path ? meta.imageUrl(title.metadata.backdrop_path, "w780") : "",
+					}),
+				);
+			}
+			await remember(meta, before);
+			return json({ titles: out });
+		}),
+	);
+
+	router.get(
+		"/api/v1/titles/:id",
+		route(async (_req, params) => {
+			const id = Number(params["id"] ?? 0);
+			const list = await titles.library();
+			const title = list.find((entry) => entry.id === id);
+			if (!title) return fail(404, "no such title");
+			const meta = await client();
+			const before = meta.installation;
+			const own = await files.forTitle(id);
+			const view = titleView({
+				title,
+				metadata: title.metadata,
+				files: own,
+				posterUrl: title.metadata?.poster_path ? meta.imageUrl(title.metadata.poster_path, "w500") : "",
+				backdropUrl: title.metadata?.backdrop_path ? meta.imageUrl(title.metadata.backdrop_path, "w780") : "",
+			});
+			await remember(meta, before);
+			return json({ title: view, files: own });
 		}),
 	);
 

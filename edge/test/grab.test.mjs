@@ -85,6 +85,7 @@ test("the grab route needs a signed-in owner", async () => {
 		}),
 	);
 	assert.equal(response.status, 401);
+	// The title list belongs to the library, which needs a store: without one there is no route.
 	const titles = await app(new Request("http://edge.test/api/v1/titles"));
-	assert.equal(titles.status, 401);
+	assert.equal(titles.status, 404);
 });

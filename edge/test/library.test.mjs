@@ -182,3 +182,62 @@ test("a picture is fetched with the installation token and handed on", async () 
 	assert.equal(picture.headers.get("content-type"), "image/jpeg");
 	assert.equal((await picture.arrayBuffer()).byteLength, 3);
 });
+
+test("the grid gets titles with the fields a card draws", async () => {
+	const db = ownerApp((sql, params) => {
+		if (sql.includes("left join title_metadata"))
+			return [
+				{
+					id: 1,
+					kind: "movie",
+					name: "流浪地球",
+					year: 2019,
+					imdb: "",
+					tmdb: "535167",
+					tvdb: "",
+					folder: "library/流浪地球 (2019)",
+					tmdb_id: 535167,
+					matched_name: "流浪地球",
+					poster_path: "/p.jpg",
+					backdrop_path: "/b.jpg",
+					overview: "近未来…",
+					language: "zh",
+					rating: 7.1,
+					votes: 1200,
+					runtime: 125,
+					genres: "科幻,冒险",
+					released: "2019-02-05",
+					tagline: "希望",
+					fetched_at: "2026-12-22T13:00:00Z",
+				},
+			];
+		if (sql.includes("from library_files where title_id"))
+			return [{ id: 1, title_id: 1, kind: "movie", path: "library/流浪地球 (2019)/film.mkv", size_bytes: 8_000_000_000, step: "1080p_bluray", download_id: null, imported_at: "2026-12-22T13:00:00Z", moved_from: "downloads/x" }];
+		if (sql.includes("from settings")) return [{ value: "enc:v1:a:b:c" }];
+		return [];
+	});
+	const fetchImpl = async (url) => {
+		const path = new URL(String(url)).pathname;
+		if (path === "/metadata/v1/installations") return new Response(JSON.stringify({ schema_version: 1, token: "hai_token_abcdefghijklmnop" }), { status: 201 });
+		if (path.startsWith("/metadata/v1/img/")) return new Response(new Uint8Array([1]), { status: 200, headers: { "content-type": "image/jpeg" } });
+		return new Response("no", { status: 404 });
+	};
+	const app = createApp({ db, secret: "s", storage: store([]), fetchImpl });
+	const body = await (await signed(app, "/api/v1/titles?grid=1&kind=movie")).json();
+	assert.equal(body.titles.length, 1);
+	const one = body.titles[0];
+	assert.equal(one.name, "流浪地球");
+	assert.equal(one.year, 2019);
+	assert.equal(one.stage, "owned", "a title with a file is owned");
+	assert.equal(one.slots.length, 1);
+	assert.equal(one.slots[0].state, "owned");
+	assert.equal(one.slots[0].file.Quality.Quality.Resolution, 1080);
+	assert.deepEqual(one.ids, { tmdb: "535167" });
+	assert.match(one.artwork[0], /\/metadata\/v1\/img\/tmdb\/w500\/p\.jpg$/);
+	assert.deepEqual(one.genres, ["科幻", "冒险"]);
+
+	const detail = await (await signed(app, "/api/v1/titles/1")).json();
+	assert.equal(detail.title.id, 1);
+	assert.equal(detail.files.length, 1);
+	assert.equal((await signed(app, "/api/v1/titles/99")).status, 404);
+});

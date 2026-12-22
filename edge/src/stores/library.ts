@@ -45,6 +45,25 @@ export class LibraryStore {
 		}));
 	}
 
+	/** The files a title has, newest first. */
+	async forTitle(titleId: number): Promise<LibraryFile[]> {
+		const rows = await this.db.query<Row>(
+			"select id, title_id, kind, path, size_bytes, step, download_id, imported_at, moved_from from library_files where title_id = $1 order by imported_at desc",
+			[titleId],
+		);
+		return rows.map((row) => ({
+			id: Number(row.id),
+			title_id: row.title_id === null ? null : Number(row.title_id),
+			kind: row.kind,
+			path: row.path,
+			size_bytes: Number(row.size_bytes),
+			step: row.step,
+			download_id: row.download_id === null ? null : Number(row.download_id),
+			imported_at: row.imported_at,
+			moved_from: row.moved_from,
+		}));
+	}
+
 	async record(entry: { titleId: number | null; kind: string; path: string; size: number; step: string; downloadId: number | null; movedFrom: string }): Promise<number> {
 		const rows = await this.db.query<{ id: number | string }>(
 			`insert into library_files (title_id, kind, path, size_bytes, step, download_id, moved_from)
