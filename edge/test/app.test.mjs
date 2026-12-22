@@ -151,3 +151,14 @@ test("a person's theme pick is saved and read back", async () => {
 	const handler = createApp({ db, secret: "s" });
 	assert.equal((await call(handler, "/api/v1/my/theme")).status, 401);
 });
+
+test("the pages that have nowhere to read from answer with nothing, not an error", async () => {
+	const handler = app();
+	const messages = await (await call(handler, "/api/v1/messages")).json();
+	assert.deepEqual(messages.messages, []);
+	assert.equal(messages.unread, 0);
+	assert.equal((await call(handler, "/api/v1/live/interest", { method: "POST" })).status, 200);
+	const storage = await (await call(handler, "/api/v1/app/storage")).json();
+	assert.deepEqual(storage.app, [], "no store configured, so nothing to list");
+	assert.equal(storage.save_path, "");
+});

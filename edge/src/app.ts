@@ -205,6 +205,22 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 	// instead of showing an empty catalogue as if it were the real one.
 	router.get("/api/v1/metadata/health", () => json({ up: false }));
 
+	// No inbox and no live push on an edge deployment yet: both answer in the
+	// shape their page reads, with nothing in them, rather than erroring.
+	router.get("/api/v1/messages", () => json({ messages: [], unread: 0, waiting: 0, reports_open: 0 }));
+	router.post("/api/v1/live/interest", () => json({ ok: true }));
+
+	// The Storage page lists the folders the app lives in. On edge those are the
+	// store's own names rather than paths, and there is no free space to report.
+	router.get("/api/v1/app/storage", () => {
+		const store = options.storage;
+		return json({
+			app: store ? [{ name: `${store.kind} · ${store.root}`, path: `/${store.root}`, free_bytes: -1, kind: store.kind }] : [],
+			library_folders: [],
+			save_path: store ? `/${store.root}` : "",
+		});
+	});
+
 	router.get("/api/v1/my/theme", async (req) => {
 		const session = await sessionFrom(req);
 		if (!session) return fail(401, "sign in first");
