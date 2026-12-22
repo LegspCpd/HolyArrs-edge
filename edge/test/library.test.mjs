@@ -237,7 +237,7 @@ test("the grid gets titles with the fields a card draws", async () => {
 	assert.deepEqual(one.genres, ["科幻", "冒险"]);
 
 	const detail = await (await signed(app, "/api/v1/titles/1")).json();
-	assert.equal(detail.title.id, 1);
-	assert.equal(detail.files.length, 1);
+	assert.equal(detail.id, 1, "a title page reads the title itself");
+	assert.equal(detail.slots.length, 1);
 	assert.equal((await signed(app, "/api/v1/titles/99")).status, 404);
 });
