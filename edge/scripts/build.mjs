@@ -4,7 +4,7 @@
 //  3. edge/dist/*.mjs, ESM bundles the unit tests import
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, readdirSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
@@ -29,6 +29,18 @@ if (skipWeb) {
 		console.error("build: app/frontend/dist/index.html is missing; the web build did not run");
 		process.exit(1);
 	}
+	// The brotli copies exist for the Go server, which chooses one per request.
+	// An edge deployment compresses on its own, and every extra file is another
+	// thing the upload has to carry, so they are dropped here.
+	let dropped = 0;
+	for (const name of readdirSync("app/frontend/dist", { recursive: true })) {
+		const at = String(name);
+		if (!at.endsWith(".br")) continue;
+		rmSync(join("app/frontend/dist", at));
+		dropped += 1;
+	}
+	if (dropped > 0) console.log(`build: dropped ${dropped} brotli copies the edge does not need`);
+
 	// Said out loud, so the deployment log shows what is being uploaded.
 	const built = readdirSync("app/frontend/dist", { recursive: true }).length;
 	const chunks = existsSync("app/frontend/dist/_app/immutable") ? readdirSync("app/frontend/dist/_app/immutable", { recursive: true }).length : 0;
