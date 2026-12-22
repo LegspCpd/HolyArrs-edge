@@ -29,6 +29,8 @@ export function publicAddress(address: string): URL {
 		throw new SearchError("that address is not a public site", 400, "spec");
 	}
 	if (isAddressLiteral(host)) throw new SearchError("a site is named, not an address", 400, "spec");
+	// A public site's name always has a dot; a single word is an internal host.
+	if (!host.includes(".")) throw new SearchError("that address is not a public site", 400, "spec");
 	return url;
 }
 

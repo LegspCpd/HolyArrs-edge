@@ -150,7 +150,7 @@ test("the source routes answer a signed-in person and refuse the rest", async ()
 
 test("a card may only reach a public https site", async () => {
 	assert.equal(publicAddress("https://nyaa.si").host, "nyaa.si");
-	for (const bad of ["http://nyaa.si", "https://127.0.0.1", "https://localhost:9000", "https://localhost./x", "https://169.254.169.254/latest/meta-data", "https://nas.local", "https://[::1]/"]) {
+	for (const bad of ["http://nyaa.si", "https://127.0.0.1", "https://localhost:9000", "https://localhost./x", "https://169.254.169.254/latest/meta-data", "https://nas.local", "https://intranet", "https://[::1]/"]) {
 		assert.throws(() => publicAddress(bad), /not a public site|named, not an address|over https/, bad);
 	}
 
