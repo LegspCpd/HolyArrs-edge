@@ -162,9 +162,16 @@ export function imdb(raw: string): string {
 	return s && /^\d+$/.test(s) ? s : "";
 }
 
-/** A magnet link for a hash, with the card's trackers. */
+/** What Go's url.QueryEscape writes, so a link built here matches the app's own. */
+function queryEscape(text: string): string {
+	return encodeURIComponent(text)
+		.replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
+		.replace(/%20/g, "+");
+}
+
+/** A magnet link for a hash, with the card's trackers. The `xt` part stays readable, as sites write it. */
 export function magnet(title: string, hash: string, trackers: string[] = []): string {
-	const query = new URLSearchParams({ xt: `urn:btih:${hash}`, dn: title });
-	for (const tracker of trackers) query.append("tr", tracker);
-	return `magnet:?${query.toString()}`;
+	let link = `magnet:?xt=urn:btih:${hash}&dn=${queryEscape(title)}`;
+	for (const tracker of trackers) link += `&tr=${queryEscape(tracker)}`;
+	return link;
 }
