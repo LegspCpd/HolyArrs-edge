@@ -362,7 +362,7 @@ interface Element {
 /** The elements of one item: paired tags keep their text, self-closing ones their attributes. */
 function elements(block: string): Element[] {
 	const out: Element[] = [];
-	const paired = /<([A-Za-z_][\w.:-]*)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*>([\s\S]*?)<\/>/g;
+	const paired = /<([A-Za-z_][\w.:-]*)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*>([\s\S]*?)<\/\1>/g;
 	for (const found of block.matchAll(paired)) {
 		out.push({ name: found[1] ?? "", attrs: attributes(found[2] ?? ""), text: cleanText(found[3] ?? "") });
 	}
