@@ -46,7 +46,7 @@ test("qBittorrent signs in with a form and keeps the cookie", async () => {
 	assert.equal(await client.test(), "qBittorrent v5.0.2");
 	const login = log[0];
 	assert.equal(login.body, "username=admin&password=pw");
-	assert.equal(log[1].headers.cookie, "SID=abc123");
+	assert.equal(new Headers(log[1].headers).get("cookie"), "SID=abc123");
 
 	const items = await client.list();
 	assert.equal(items.length, 1);
