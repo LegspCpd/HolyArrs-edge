@@ -3,9 +3,37 @@
 	"name": "holyarrs-edge",
 	"installCommand": "npm install --no-audit --no-fund && npm --prefix app/frontend ci",
 	"buildCommand": "node edge/scripts/build.mjs",
-	"outputDirectory": "app/frontend/dist",
+	"outputDirectory": "./app/frontend/dist",
 	"nodeVersion": "24.11.0",
-	"rewrites": [{ "source": "/*", "destination": "/index.html" }],
+	"rewrites": [
+		{ "source": "/library", "destination": "/index.html" },
+		{ "source": "/library/*", "destination": "/index.html" },
+		{ "source": "/settings", "destination": "/index.html" },
+		{ "source": "/settings/*", "destination": "/index.html" },
+		{ "source": "/explore", "destination": "/index.html" },
+		{ "source": "/explore/*", "destination": "/index.html" },
+		{ "source": "/title/*", "destination": "/index.html" },
+		{ "source": "/downloads", "destination": "/index.html" },
+		{ "source": "/downloads/*", "destination": "/index.html" },
+		{ "source": "/requests", "destination": "/index.html" },
+		{ "source": "/requests/*", "destination": "/index.html" },
+		{ "source": "/music", "destination": "/index.html" },
+		{ "source": "/music/*", "destination": "/index.html" },
+		{ "source": "/people/*", "destination": "/index.html" },
+		{ "source": "/calendar", "destination": "/index.html" },
+		{ "source": "/search", "destination": "/index.html" },
+		{ "source": "/popular", "destination": "/index.html" },
+		{ "source": "/add-ons", "destination": "/index.html" },
+		{ "source": "/add-ons/*", "destination": "/index.html" },
+		{ "source": "/account", "destination": "/index.html" },
+		{ "source": "/activity", "destination": "/index.html" },
+		{ "source": "/health", "destination": "/index.html" },
+		{ "source": "/login", "destination": "/index.html" },
+		{ "source": "/welcome", "destination": "/index.html" },
+		{ "source": "/ai", "destination": "/index.html" },
+		{ "source": "/invite/*", "destination": "/index.html" },
+		{ "source": "/plugins/*", "destination": "/index.html" }
+	],
 	"headers": [
 		{
 			"source": "/*",
@@ -16,7 +44,8 @@
 			]
 		},
 		{ "source": "/api/*", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
-		{ "source": "/_app/immutable/*", "headers": [{ "key": "Cache-Control", "value": "max-age=31536000, immutable" }] }
+		{ "source": "/_app/immutable/*", "headers": [{ "key": "Cache-Control", "value": "max-age=31536000, immutable" }] },
+		{ "source": "/languages/*", "headers": [{ "key": "Cache-Control", "value": "max-age=86400" }] }
 	],
 	"cloudFunctions": {
 		"mainlandRegions": ["ap-guangzhou"],

@@ -4,12 +4,21 @@
 //  3. edge/dist/*.mjs, ESM bundles the unit tests import
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { cpSync, existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: "inherit", shell: process.platform === "win32" });
 
 run(process.execPath, ["edge/scripts/gen-migrations.mjs"]);
+
+// The translations ride along as static files: a language is installed without
+// asking anything outside this deployment.
+const languages = join("edge", "assets", "languages");
+if (existsSync(languages)) {
+	cpSync(languages, join("app", "frontend", "static", "languages"), { recursive: true });
+	console.log(`build: ${readdirSync(languages).filter((name) => name.endsWith(".json")).length} language packs copied`);
+}
 
 const skipWeb = process.argv.includes("--skip-web");
 if (skipWeb) {

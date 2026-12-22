@@ -8,6 +8,7 @@ export * from "./downloads/clients";
 export * from "./downloads/routes";
 export * from "./grab";
 export * from "./http";
+export * from "./languages";
 export * from "./library/routes";
 export * from "./library/scan";
 export * from "./mediafiles/naming";

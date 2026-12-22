@@ -8,6 +8,7 @@ import { Router } from "./router";
 import { clearCookie, cookieValue, fail, json, readJson, SESSION_COOKIE, setCookie, str, text, type Clock, realClock } from "./http";
 import { DEFAULT_MIN_PASSWORD_LENGTH, hashPassword, nameProblem, newSessionToken, passwordProblem, sessionSecret, verifyPassword } from "./auth";
 import { catalogCounters, languageCatalog, pluginCatalog, siteCards, themeCatalog, themeFile } from "./catalogs";
+import { BUNDLED_LANGUAGES, isBundled, packPath } from "./languages";
 import { registerDownloadRoutes } from "./downloads/routes";
 import { registerAlertRoutes } from "./alerts/routes";
 import { registerImportRoutes } from "./importer/routes";
@@ -208,6 +209,33 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 	// instead of showing an empty catalogue as if it were the real one.
 	router.get("/api/v1/metadata/health", () => json({ up: false }));
 
+	// The home page in the shape it reads: nothing has arrived, nothing is
+	// wanted, and the Library holds what the store has. It is not a stand-in for
+	// rows that are simply not built yet.
+	router.get("/api/v1/home", async (req) => {
+		const session = await sessionFrom(req);
+		const row = session ? await accounts.userById(session.userId) : null;
+		let titles = 0;
+		try {
+			const rows = await options.db.query<{ n: number | string }>("select count(*) as n from titles where folder <> ''");
+			titles = Number(rows[0]?.n ?? 0);
+		} catch {
+			titles = 0;
+		}
+		return json({
+			rows: [],
+			owner: Boolean(row && (row.role === "owner" || row.role === "admin")),
+			kid: false,
+			arrived: [],
+			new_seasons: [],
+			following: [],
+			soon: [],
+			missing_count: 0,
+			ask_progress: {},
+			library: { movie: { titles, items: titles, state: "owned" } },
+		});
+	});
+
 	// No inbox and no live push on an edge deployment yet: both answer in the
 	// shape their page reads, with nothing in them, rather than erroring.
 	router.get("/api/v1/messages", () => json({ messages: [], unread: 0, waiting: 0, reports_open: 0 }));
@@ -251,16 +279,38 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 
 	router.get("/api/v1/plugins", () => json({ plugins: pluginCatalog(), counters: catalogCounters() }));
 
+	// Every language this deployment carries is already installed, so nothing is
+	// downloaded to show the app in one. The rest are still listed, and can be
+	// installed from the signed pack list when someone wants one.
 	router.get("/api/v1/languages", () =>
 		json({
 			languages: [
 				{ code: "en", state: "built_in" },
-				...languageCatalog().map((entry) => ({ code: entry.code, state: "available", version: entry.version, size: entry.size, downloads: entry.downloads })),
+				...BUNDLED_LANGUAGES.map((code) => ({ code, state: "installed", version: options.version ?? "0.0.0-edge", built_in: true })),
+				...languageCatalog()
+					.filter((entry) => !isBundled(entry.code))
+					.map((entry) => ({ code: entry.code, state: "available", version: entry.version, size: entry.size, downloads: entry.downloads })),
 			],
 			auto_browser: true,
-			offline: true,
+			offline: false,
 		}),
 	);
+
+	router.post("/api/v1/languages/:code", (_req, params) =>
+		isBundled(params["code"] ?? "") ? json({ ok: true, state: "installed" }) : fail(409, "that language is not built into this deployment; pick one of the installed ones"),
+	);
+
+	router.del("/api/v1/languages/:code", (_req, params) =>
+		isBundled(params["code"] ?? "") ? fail(409, "that language is built into this deployment and cannot be removed") : json({ ok: true }),
+	);
+
+	// The pack itself is a static file beside the app, so the browser fetches it
+	// from the same origin with no function call behind it.
+	router.get("/api/v1/languages/:code/pack", (_req, params) => {
+		const code = (params["code"] ?? "").toLowerCase();
+		if (!isBundled(code)) return fail(404, "no pack for that language here");
+		return new Response(null, { status: 302, headers: { location: packPath(code), "cache-control": "public, max-age=86400" } });
+	});
 
 	// The page reads `themes` as a person's own saved themes and `packs` as the
 	// read-only looks this deployment brings; a bundled theme belongs in packs.
@@ -346,13 +396,32 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		return ready;
 	};
 
+	// The paths that never touch a row: they answer even when the database is
+	// not set up, so the shell and the add-on lists still work.
+	const dbFree = (path: string): boolean =>
+		path === "/healthz" ||
+		path === "/ping" ||
+		path === "/readyz" ||
+		path.startsWith("/api/v1/meta") ||
+		path.startsWith("/api/v1/health") ||
+		path.startsWith("/api/v1/plugins") ||
+		path.startsWith("/api/v1/languages") ||
+		path.startsWith("/api/v1/my/themes") ||
+		path.startsWith("/api/v1/public/") ||
+		path.startsWith("/api/v1/metadata/health") ||
+		path.startsWith("/api/v1/addons/");
+
 	return async (req: Request) => {
 		const path = new URL(req.url).pathname;
-		if (path !== "/healthz" && path !== "/ping") {
+		// A visit with no session needs no database to be told it is not signed in.
+		if ((path === "/api/v1/auth/me" || path === "/api/v1/my/theme") && !cookieValue(req, SESSION_COOKIE)) {
+			return fail(401, "sign in first");
+		}
+		if (!dbFree(path)) {
 			try {
 				await ensureSchema();
 			} catch {
-				return fail(503, "the database is not ready yet");
+				return fail(503, "the database is not ready: set DATABASE_URL and try again");
 			}
 		}
 		return router.handle(req);

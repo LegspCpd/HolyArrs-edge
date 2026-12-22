@@ -162,3 +162,35 @@ test("the pages that have nowhere to read from answer with nothing, not an error
 	assert.deepEqual(storage.app, [], "no store configured, so nothing to list");
 	assert.equal(storage.save_path, "");
 });
+
+test("the languages this deployment carries are installed, and their packs are static", async () => {
+	const body = await (await call(app(), "/api/v1/languages")).json();
+	const installed = body.languages.filter((row) => row.state === "installed").map((row) => row.code);
+	assert.deepEqual(installed, ["zh-cn", "zh-tw", "ja", "ko", "es", "fr", "de", "ru"]);
+	assert.equal(body.offline, false, "a bundled language needs no download");
+
+	const pack = await call(app(), "/api/v1/languages/zh-cn/pack");
+	assert.equal(pack.status, 302);
+	assert.equal(pack.headers.get("location"), "/languages/zh-cn.json");
+	assert.equal((await call(app(), "/api/v1/languages/nope/pack")).status, 404);
+	assert.equal((await call(app(), "/api/v1/languages/zh-cn", { method: "POST" })).status, 200);
+	assert.equal((await call(app(), "/api/v1/languages/de", { method: "DELETE" })).status, 409);
+});
+
+test("the home page answers in its own shape", async () => {
+	const body = await (await call(app(), "/api/v1/home")).json();
+	assert.deepEqual(body.rows, []);
+	assert.equal(body.owner, false);
+	assert.deepEqual(body.arrived, []);
+	assert.equal(typeof body.missing_count, "number");
+});
+
+test("a visit with no session is told to sign in without the database", async () => {
+	const down = stubDb(() => {
+		throw new Error("connrefused");
+	});
+	const handler = createApp({ db: down, secret: "s" });
+	assert.equal((await call(handler, "/api/v1/auth/me")).status, 401);
+	const anon = await handler(new Request("http://x/api/v1/my/theme"));
+	assert.equal(anon.status, 401);
+});
