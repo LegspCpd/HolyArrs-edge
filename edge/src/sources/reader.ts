@@ -395,7 +395,7 @@ function decodeEntities(text: string): string {
 	return text.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (whole, name: string) => {
 		if (name.startsWith("#")) {
 			const code = name.startsWith("#x") || name.startsWith("#X") ? Number.parseInt(name.slice(2), 16) : Number.parseInt(name.slice(1), 10);
-			return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : whole;
+			return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
 		}
 		return ENTITIES[name.toLowerCase()] ?? whole;
 	});

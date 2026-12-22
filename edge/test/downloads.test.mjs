@@ -101,7 +101,7 @@ test("Transmission picks up the session id from the 409 and sends it back", asyn
 
 	const items = await client.list();
 	assert.equal(items[0].id, "7");
-	assert.equal(items[0].state, "seeding");
+	assert.equal(items[0].state, "downloading");
 	await client.resume("7");
 	const resume = log.at(-1);
 	assert.equal(JSON.parse(resume.body).method, "torrent-start");
@@ -177,4 +177,24 @@ test("the downloader routes need the owner and never return a password", async (
 	assert.equal((await app(new Request("http://edge.test/api/v1/downloaders"))).status, 401);
 	assert.equal((await app(new Request("http://edge.test/api/v1/downloaders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "nope", name: "x", url: "https://x" }) }))).status, 401);
 	assert.equal(created.length, 0);
+});
+
+test("NZBGet asks for a grab to start, and a delete with files uses the command that deletes them", async () => {
+	const log = [];
+	const client = new Nzbget(
+		{ url: "https://nzb.example.com", username: "u", password: "p", category: "tv" },
+		{
+			fetchImpl: fakeFetch((_path, _url, init) => {
+				log.push(JSON.parse(init.body));
+				return { result: true };
+			}, []),
+		},
+	);
+	await client.add({ link: "https://x/file.nzb", name: "Show" });
+	assert.deepEqual(log[0].params.slice(0, 6), ["Show", "https://x/file.nzb", "tv", 0, false, false]);
+
+	await client.remove("9", true);
+	assert.equal(log[1].params[0], "GroupFinalDelete");
+	await client.remove("9", false);
+	assert.equal(log[2].params[0], "GroupDelete");
 });

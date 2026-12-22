@@ -65,7 +65,8 @@ export function date(raw: string, order: "dmy" | "mdy" = "dmy"): string {
 		let n = Number(s);
 		if (n <= 0) return "";
 		if (n > 1e12) n = Math.trunc(n / 1000);
-		return new Date(n * 1000).toISOString();
+		const at = new Date(n * 1000);
+		return Number.isNaN(at.getTime()) ? "" : at.toISOString();
 	}
 	// 2026-12-01T10:00:00Z, 2026-12-01 10:00:00+02:00, 2026-12-01, 2026/12/01 10:00
 	const iso = /^(\d{4})[-/](\d{2})[-/](\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/.exec(s);

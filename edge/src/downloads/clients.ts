@@ -225,7 +225,12 @@ export class Transmission implements Client {
 		});
 		const labels = this.options.category ?? "";
 		return (answer.torrents ?? [])
-			.filter((row) => !labels || String(row["labels"] ?? "").includes(labels))
+			.filter((row) => {
+				if (!labels) return true;
+				const rowLabels = row["labels"];
+				const text = Array.isArray(rowLabels) ? rowLabels.join(",") : String(rowLabels ?? "");
+				return text === "" || text.includes(labels);
+			})
 			.map((row) => ({
 				id: String(row["id"] ?? ""),
 				name: String(row["name"] ?? ""),
@@ -240,7 +245,11 @@ export class Transmission implements Client {
 	}
 
 	async add(request: AddRequest): Promise<void> {
-		await this.rpc("torrent-add", { filename: request.link });
+		const category = request.category ?? this.options.category ?? "";
+		// Transmission 4 sends an upload's labels; an older build ignores the key and
+		// the queue filter then sees no label, which is why the filter also keeps
+		// torrents with no label at all when a category is set.
+		await this.rpc("torrent-add", category ? { filename: request.link, labels: [category] } : { filename: request.link });
 	}
 
 	async pause(id: string): Promise<void> {
@@ -256,8 +265,13 @@ export class Transmission implements Client {
 	}
 }
 
+/** Transmission's RPC status codes: 0 stopped, 1-2 checking, 3-4 downloading, 5-6 seeding. */
 function statusName(status: number): string {
-	return ["stopped", "checking", "downloading", "seeding"][status] ?? "unknown";
+	if (status === 0) return "stopped";
+	if (status === 1 || status === 2) return "checking";
+	if (status === 3 || status === 4) return "downloading";
+	if (status === 5 || status === 6) return "seeding";
+	return "unknown";
 }
 
 // --- SABnzbd ----------------------------------------------------------------
@@ -387,8 +401,8 @@ export class Nzbget implements Client {
 
 	async add(request: AddRequest): Promise<void> {
 		const category = request.category ?? this.options.category ?? "";
-		// Name, content (base64 of the NZB), category, priority, add-paused and the rest.
-		await this.rpc("append", [request.name ?? "HolyArrs", request.link, category, 0, false, true, "", 0, "ALL", false, []]);
+		// append: name, NZB content, category, priority, add-to-top, add-paused, then the rest.
+		await this.rpc("append", [request.name ?? "HolyArrs", request.link, category, 0, false, false, "", 0, "ALL", false, []]);
 	}
 
 	async pause(id: string): Promise<void> {
@@ -400,7 +414,7 @@ export class Nzbget implements Client {
 	}
 
 	async remove(id: string, deleteFiles: boolean): Promise<void> {
-		await this.rpc("editqueue", [deleteFiles ? "GroupDeleteFiles" : "GroupDelete", "", [Number(id)]]);
+		await this.rpc("editqueue", [deleteFiles ? "GroupFinalDelete" : "GroupDelete", "", [Number(id)]]);
 	}
 }
 

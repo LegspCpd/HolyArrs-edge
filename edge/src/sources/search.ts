@@ -1,6 +1,36 @@
 import { buildRequest, type Card, type Query } from "./card";
 import { compileReader, readAnswer, ReaderError, type Item } from "./reader";
 
+const PRIVATE_NAMES = [".local", ".internal", ".lan", ".home", ".localhost", ".test", ".invalid"];
+
+/** A bare IPv4 in any spelling, or an IPv6, is refused: site cards name hosts. */
+function isAddressLiteral(host: string): boolean {
+	if (host.includes(":")) return true;
+	if (/^\d+$/.test(host)) return true;
+	return /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+}
+
+/**
+ * Refuses an address the server must not fetch: anything but https, a name in
+ * a local namespace, or an IP literal (which is how loopback and a cloud
+ * metadata endpoint would otherwise be reached through a card).
+ */
+export function publicAddress(address: string): URL {
+	let url: URL;
+	try {
+		url = new URL(address);
+	} catch {
+		throw new SearchError("that address is not a web address", 400, "spec");
+	}
+	if (url.protocol !== "https:") throw new SearchError("a site must be reached over https", 400, "spec");
+	const host = url.hostname.toLowerCase();
+	if (!host || host === "localhost" || PRIVATE_NAMES.some((suffix) => host === suffix.slice(1) || host.endsWith(suffix))) {
+		throw new SearchError("that address is not a public site", 400, "spec");
+	}
+	if (isAddressLiteral(host)) throw new SearchError("a site is named, not an address", 400, "spec");
+	return url;
+}
+
 export class SearchError extends Error {
 	constructor(
 		message: string,
@@ -53,26 +83,40 @@ export async function searchCard(options: SearchOptions): Promise<SearchResult> 
 		if (err instanceof ReaderError) throw new SearchError(err.message, 400, "spec");
 		throw err;
 	}
+	publicAddress(address);
 	const built = buildRequest(card, card.search, address, query);
+	publicAddress(built.url);
 	await pace(new URL(address).host, card.pacing.gap_ms, sleep);
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? card.pacing.timeout_ms);
 	let response: Response;
+	let text: string;
 	try {
 		response = await fetchImpl(built.url, {
 			method: built.method,
 			headers: built.headers,
 			body: built.body,
 			signal: controller.signal,
-			redirect: "follow",
+			// A redirect is followed by hand, so its address passes the same check.
+			redirect: "manual",
 		});
-	} catch {
+		let hops = 0;
+		while (response.status >= 300 && response.status < 400 && hops < 2) {
+			const where = response.headers.get("location") ?? "";
+			const next = new URL(where, built.url);
+			publicAddress(next.toString());
+			hops += 1;
+			response = await fetchImpl(next.toString(), { method: built.method, headers: built.headers, body: built.body, signal: controller.signal, redirect: "manual" });
+		}
+		if (!response.ok) throw new SearchError(`the site answered ${response.status}`, 502, "http");
+		// The body is read inside the timeout, not after it.
+		text = await response.text();
+	} catch (err) {
+		if (err instanceof SearchError) throw err;
 		throw new SearchError(`the site did not answer within ${Math.round((options.timeoutMs ?? card.pacing.timeout_ms) / 1000)} s`, 504, "network");
 	} finally {
 		clearTimeout(timer);
 	}
-	if (!response.ok) throw new SearchError(`the site answered ${response.status}`, 502, "http");
-	const text = await response.text();
 	try {
 		return { address, url: built.url, items: readAnswer(reader, text) };
 	} catch (err) {

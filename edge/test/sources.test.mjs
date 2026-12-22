@@ -7,7 +7,7 @@ import { size, count, date, infoHash, imdb, magnet } from "../dist/lib.mjs";
 import { checkCard, buildRequest, slotValues } from "../dist/lib.mjs";
 import { compileReader, readAnswer, jsonRows, rssRows } from "../dist/lib.mjs";
 import { searchCard } from "../dist/lib.mjs";
-import { Router, createApp, stubDb } from "../dist/lib.mjs";
+import { Router, createApp, stubDb, publicAddress } from "../dist/lib.mjs";
 
 const fixture = (name) => readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), "utf8");
 const json = (name) => JSON.parse(fixture(name));
@@ -146,4 +146,29 @@ test("the source routes answer a signed-in person and refuse the rest", async ()
 	assert.equal(refused.status, 404);
 	void jsonRows;
 	void rssRows;
+});
+
+test("a card may only reach a public https site", async () => {
+	assert.equal(publicAddress("https://nyaa.si").host, "nyaa.si");
+	for (const bad of ["http://nyaa.si", "https://127.0.0.1", "https://localhost:9000", "https://169.254.169.254/latest/meta-data", "https://nas.local", "https://[::1]/"]) {
+		assert.throws(() => publicAddress(bad), /not a public site|named, not an address|over https/, bad);
+	}
+
+	const card = checkCard({ ...json("nyaa-card.json"), addresses: ["https://127.0.0.1"] });
+	await assert.rejects(
+		() => searchCard({ card, query: { text: "x" }, sleep: async () => {}, fetchImpl: async () => new Response("hi") }),
+		/named, not an address|not a public site/,
+	);
+
+	const redirecting = checkCard(json("nyaa-card.json"));
+	await assert.rejects(
+		() =>
+			searchCard({
+				card: redirecting,
+				query: { text: "x" },
+				sleep: async () => {},
+				fetchImpl: async () => new Response("", { status: 302, headers: { location: "https://169.254.169.254/latest" } }),
+			}),
+		/not a public site|named, not an address/,
+	);
 });

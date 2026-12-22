@@ -328,19 +328,27 @@ export function refuse(body: PickRulesBody, release: ReleaseView): Verdict {
 	if (group && (body.blocked_groups ?? []).some((blocked) => blocked.toLowerCase() === group)) return { ok: false, reason: `the group ${release.group} is blocked` };
 	const limit = body.size_limits["*"] ?? body.size_limits[release.step];
 	if (limit) {
+		// A per-minute band means nothing without the runtime: it is checked once the
+		// runtime is known, rather than comparing a whole file with a minute's worth.
 		const minutes = release.runtime_minutes && release.runtime_minutes > 0 ? release.runtime_minutes : 0;
-		const min = limit.per_minute && minutes > 0 ? limit.min * minutes : limit.min;
-		const max = limit.per_minute && minutes > 0 ? limit.max * minutes : limit.max;
-		if (release.size < min) return { ok: false, reason: "smaller than the rules allow" };
-		if (release.size > max) return { ok: false, reason: "bigger than the rules allow" };
+		if (!limit.per_minute || minutes > 0) {
+			const min = limit.per_minute ? limit.min * minutes : limit.min;
+			const max = limit.per_minute ? limit.max * minutes : limit.max;
+			if (release.size < min) return { ok: false, reason: "smaller than the rules allow" };
+			if (release.size > max) return { ok: false, reason: "bigger than the rules allow" };
+		}
 	}
 	return { ok: true, reason: "" };
 }
 
-/** What a release is worth: its step, plus the trait points, minus nothing else. */
+/**
+ * What a release is worth: its place on the ladder (equal steps count as their
+ * best) and its trait points, in whichever order the rules ask for.
+ */
 export function score(body: PickRulesBody, release: ReleaseView): number {
-	const rank = body.steps.findIndex((step) => step.quality === release.step);
+	const at = body.steps.findIndex((step) => step.quality === release.step);
+	const rank = rankStep(body, at < 0 ? 0 : at);
 	const traits = release.traits.map((trait) => trait.toLowerCase());
 	const points = body.traits.filter((entry) => traits.includes(entry.trait.toLowerCase())).reduce((sum, entry) => sum + entry.points, 0);
-	return rank * 1000 + points;
+	return body.order === "points_then_quality" ? points * 1000 + rank : rank * 1000 + points;
 }

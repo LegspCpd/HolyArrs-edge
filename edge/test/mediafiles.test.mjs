@@ -82,3 +82,22 @@ test("a higher step beats points, and points settle the same step", () => {
 	assert.ok(score(body, hevc) > score(body, plain));
 	assert.ok(score(body, { ...small, traits: ["upscaled"] }) < score(body, plain));
 });
+
+test("equal steps and the order setting decide the winner", () => {
+	const body = goodEveryday();
+	body.equal_steps = [["720p_web", "1080p_tv"]];
+	const base = { title: "a", protocol: "torrent", size: 2 * 1024 ** 3, runtime_minutes: 100, group: "G" };
+	const webWithHevc = { ...base, step: "720p_web", traits: ["hevc"] };
+	const tvPlain = { ...base, step: "1080p_tv", traits: [] };
+	assert.ok(score(body, webWithHevc) > score(body, tvPlain), "equal steps let the points decide");
+
+	const pointsFirst = { ...body, order: "points_then_quality" };
+	assert.ok(score(pointsFirst, webWithHevc) > score(pointsFirst, tvPlain));
+});
+
+test("a per-minute size band waits for the runtime instead of refusing every file", () => {
+	const body = goodEveryday();
+	const base = { title: "a", step: "1080p_web", protocol: "torrent", size: 2 * 1024 ** 3, traits: [], group: "G" };
+	assert.equal(refuse(body, base).ok, true, "a 2 GB release with no runtime is not refused");
+	assert.equal(refuse(body, { ...base, runtime_minutes: 20 }).ok, false, "the same file for 20 minutes is too big");
+});
