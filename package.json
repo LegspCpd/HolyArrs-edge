@@ -1,0 +1,22 @@
+{
+	"name": "holyarrs-edge",
+	"private": true,
+	"type": "module",
+	"version": "0.1.0",
+	"description": "HolyArrs for EdgeOne Makers: the official web app, an edge API, Neon Postgres and OpenList storage.",
+	"scripts": {
+		"edge:gen": "node edge/scripts/gen-migrations.mjs",
+		"edge:check": "tsc -p edge/tsconfig.json",
+		"edge:build": "node edge/scripts/build.mjs",
+		"edge:build:api": "node edge/scripts/build.mjs --skip-web",
+		"edge:test": "node --test edge/test/"
+	},
+	"dependencies": {
+		"@neondatabase/serverless": ">=1.0.0"
+	},
+	"devDependencies": {
+		"@types/node": ">=22.0.0",
+		"esbuild": ">=0.25.0",
+		"typescript": ">=5.6.0"
+	}
+}

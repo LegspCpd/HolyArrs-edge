@@ -1,0 +1,138 @@
+{
+	"format": 1,
+	"id": "glass",
+	"name": "Glass",
+	"author": "HolyArrs",
+	"version": "1.0.0",
+	"description": "Frosted see-through panels over a soft blurred backdrop. Light, airy and modern, with gentle shine on every card.",
+	"light": {
+		"bg": "#eef1f8",
+		"surface-1": "rgb(255 255 255 / 62%)",
+		"surface-2": "rgb(255 255 255 / 48%)",
+		"surface-3": "rgb(255 255 255 / 36%)",
+		"line": "rgb(20 30 60 / 13%)",
+		"line-strong": "rgb(20 30 60 / 50%)",
+		"text": "#10162a",
+		"text-muted": "#3e4766",
+		"text-faint": "#5f6886",
+		"accent": "#2a64f5",
+		"accent-text": "#1f56e0",
+		"on-accent": "#ffffff",
+		"inverse": "#10162a",
+		"ok": "#137a3b",
+		"wait": "#8a5600",
+		"fail": "#c4162a",
+		"info": "#006da8",
+		"scrim": "rgb(16 22 42 / 30%)",
+		"logo-red": "#2f6bff",
+		"logo-grey": "#55585e",
+		"logo-base": "#1c1d21",
+		"logo-star": "#ffffff",
+		"logo-edge": "rgb(58 61 68 / 0%)",
+		"logo-ring": "#2f6bff",
+		"logo-track": "rgb(62 71 102 / 30%)"
+	},
+	"dark": {
+		"bg": "#070919",
+		"surface-1": "rgb(14 18 44 / 55%)",
+		"surface-2": "rgb(255 255 255 / 11%)",
+		"surface-3": "rgb(255 255 255 / 16%)",
+		"line": "rgb(255 255 255 / 12%)",
+		"line-strong": "rgb(255 255 255 / 40%)",
+		"text": "#f5f7ff",
+		"text-muted": "#b9c0d8",
+		"text-faint": "#aab1c9",
+		"accent": "#7aa8ff",
+		"accent-text": "#9cbcff",
+		"on-accent": "#000000",
+		"inverse": "#f5f7ff",
+		"ok": "#5fe0a0",
+		"wait": "#ffc861",
+		"fail": "#ff7a85",
+		"info": "#6fd6ff",
+		"scrim": "rgb(5 8 20 / 45%)",
+		"logo-red": "#7aa8ff",
+		"logo-grey": "#55585e",
+		"logo-base": "#1c1d21",
+		"logo-star": "#ffffff",
+		"logo-edge": "#3a3d44",
+		"logo-ring": "#7aa8ff",
+		"logo-track": "rgb(185 192 216 / 30%)"
+	},
+	"type": {
+		"display": "geist",
+		"ui": "geist",
+		"weight": 600,
+		"uppercase": false,
+		"tracking": -0.01
+	},
+	"shape": {
+		"radius": 20,
+		"border": 1,
+		"shadow": "soft",
+		"controls": "modern"
+	},
+	"effects": {
+		"glass": true,
+		"glow": false,
+		"pattern": "none",
+		"motion": "calm",
+		"particles": "orbs",
+		"amount": 40,
+		"logo": "none",
+		"size": 1,
+		"speed": 1,
+		"tint": "own"
+	},
+	"surface": {
+		"sheen": 9,
+		"barSheen": 9,
+		"rim": 30,
+		"shadow": "#000000",
+		"drop": 34,
+		"lift": 40,
+		"liftNear": 25,
+		"floatingBars": true,
+		"floatBar": 45,
+		"ring": 14
+	},
+	"particles": {
+		"orbMix": 34
+	},
+	"backdrop": {
+		"light": {
+			"image": "light.webp",
+			"phoneImage": "light-phone.webp",
+			"anchor": "50% 50%",
+			"minimal": "hide"
+		},
+		"dark": {
+			"image": "dark.webp",
+			"phoneImage": "dark-phone.webp",
+			"anchor": "50% 50%",
+			"wash": 40,
+			"washEnd": 40,
+			"minimal": "hide"
+		}
+	},
+	"overrides": {
+		"light": {
+			"surface": {
+				"sheen": 50,
+				"barSheen": 55,
+				"rim": 95,
+				"shadow": "#1e285a",
+				"drop": 12,
+				"dropY": 10,
+				"dropBlur": 34,
+				"lift": 16,
+				"liftNear": 8,
+				"floatBar": 42,
+				"ring": 75
+			},
+			"particles": {
+				"orbMix": 40
+			}
+		}
+	}
+}

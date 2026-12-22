@@ -1,0 +1,114 @@
+{
+	"format": 1,
+	"id": "ocean",
+	"name": "Ocean",
+	"author": "HolyArrs",
+	"version": "1.0.0",
+	"description": "An underwater aquarium with fish drifting past. Deep teal and sea blue, calm and slow, like watching a tank.",
+	"light": {
+		"bg": "#dff6fa",
+		"surface-1": "#f7feff",
+		"surface-2": "#e9f9fc",
+		"surface-3": "#d4eff5",
+		"line": "rgb(6 60 72 / 12%)",
+		"line-strong": "rgb(6 60 72 / 22%)",
+		"text": "#052a33",
+		"text-muted": "#2f5b66",
+		"text-faint": "#4f7a85",
+		"accent": "#0089a8",
+		"accent-text": "#00708a",
+		"on-accent": "#ffffff",
+		"inverse": "#052a33",
+		"ok": "#1f7a35",
+		"wait": "#8a5200",
+		"fail": "#c0001a",
+		"info": "#006d9e",
+		"scrim": "rgb(4 30 38 / 40%)",
+		"logo-red": "#0089a8",
+		"logo-grey": "#55585e",
+		"logo-base": "#1c1d21",
+		"logo-star": "#ffffff",
+		"logo-edge": "rgb(58 61 68 / 0%)",
+		"logo-ring": "#0089a8",
+		"logo-track": "rgb(47 91 102 / 30%)"
+	},
+	"dark": {
+		"bg": "#021a1f",
+		"surface-1": "#062a31",
+		"surface-2": "#0b3740",
+		"surface-3": "#12454f",
+		"line": "rgb(200 245 245 / 10%)",
+		"line-strong": "rgb(200 245 245 / 20%)",
+		"text": "#e4fbfb",
+		"text-muted": "#95c4c6",
+		"text-faint": "#74a4a7",
+		"accent": "#2bd4c8",
+		"accent-text": "#3fe0d4",
+		"on-accent": "#000000",
+		"inverse": "#e4fbfb",
+		"ok": "#4cd471",
+		"wait": "#ffc04d",
+		"fail": "#ff7a70",
+		"info": "#7fdcff",
+		"scrim": "rgb(0 6 8 / 62%)",
+		"logo-red": "#2bd4c8",
+		"logo-grey": "#55585e",
+		"logo-base": "#1c1d21",
+		"logo-star": "#ffffff",
+		"logo-edge": "#3a3d44",
+		"logo-ring": "#2bd4c8",
+		"logo-track": "rgb(149 196 198 / 30%)"
+	},
+	"type": {
+		"display": "geist",
+		"ui": "geist",
+		"weight": 700,
+		"uppercase": false,
+		"tracking": 0
+	},
+	"shape": {
+		"radius": 18,
+		"border": 1,
+		"shadow": "soft",
+		"controls": "modern"
+	},
+	"effects": {
+		"glass": true,
+		"glow": false,
+		"pattern": "none",
+		"motion": "calm",
+		"particles": "aquarium",
+		"amount": 50,
+		"logo": "none",
+		"size": 1,
+		"speed": 1,
+		"tint": "own"
+	},
+	"particles": {
+		"sprites": "fish/"
+	},
+	"surface": {
+		"bar": 40,
+		"sidebar": 38
+	},
+	"backdrop": {
+		"light": {
+			"image": "light.webp",
+			"video": "light.mp4",
+			"card": "light-card.webp",
+			"wash": 38,
+			"washMid": 12,
+			"washMidAt": 55,
+			"washEnd": 0
+		},
+		"dark": {
+			"image": "dark.webp",
+			"video": "dark.mp4",
+			"card": "dark-card.webp",
+			"wash": 42,
+			"washMid": 18,
+			"washMidAt": 60,
+			"washEnd": 8
+		}
+	}
+}
