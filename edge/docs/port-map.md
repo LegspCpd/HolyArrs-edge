@@ -37,7 +37,7 @@ Every module of the original Go app, what it does, and what it becomes here. Sta
 | `metadata` | the metadata server client, ratings, trailers | HTTP | **straight** |
 | `discover` | Explore, Popular, Search, People, Calendar, title pages | reads the database through the modules above; heavy read caching moves to Blob | **straight** |
 | `suggest` | picking and ordering rows and shelves | pure functions over SQL | **straight** |
-| `requests` | asks, approvals, outside lists, reports | SQL + HTTP; the grab they lead to is in place | **straight** |
+| `requests` | asks, approvals, outside lists, reports | `edge/src/requests`: an ask is saved, listed per person (the owner sees every one), and moves through `asked → approved → available` or `turned_down`; the grab an approval leads to is `POST /api/v1/grab`. Outside lists and reports are next | partly |
 | `movies`, `shows`, `music` | the three libraries' logic | SQL + HTTP | **straight** |
 | `arrapi` | the Sonarr/Radarr-style API | stateless HTTP | **straight** |
 | `backups` | zipped config folder backups | becomes Postgres dumps plus a Blob namespace | **rework** |

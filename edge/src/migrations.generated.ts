@@ -18,4 +18,8 @@ export const MIGRATIONS: Migration[] = [
 		name: "0004_titles.sql",
 		sql: "create table if not exists titles (\n\tid bigserial primary key,\n\tkind text not null,\n\tname text not null,\n\tyear int,\n\timdb text not null default '',\n\ttmdb text not null default '',\n\ttvdb text not null default '',\n\tadded_at timestamptz not null default now(),\n\tupdated_at timestamptz not null default now()\n);\n\ncreate unique index if not exists titles_imdb on titles (imdb) where imdb <> '';\ncreate index if not exists titles_name on titles (lower(name), year);\n\n-- The rules a title is picked with; the body is one PickRulesBody.\ncreate table if not exists pick_rules (\n\tid bigserial primary key,\n\ttitle_id bigint unique references titles (id) on delete cascade,\n\tpreset text not null default 'Standard',\n\tis_preset boolean not null default true,\n\tbody jsonb not null,\n\tupdated_at timestamptz not null default now()\n);\n",
 	},
+	{
+		name: "0005_requests.sql",
+		sql: "create table if not exists asks (\n\tid bigserial primary key,\n\ttitle_id bigint references titles (id) on delete set null,\n\tkind text not null default 'movie',\n\tname text not null,\n\tyear int,\n\timdb text not null default '',\n\tstate text not null default 'asked',\n\tasked_by bigint references users (id) on delete set null,\n\tdecided_by bigint references users (id) on delete set null,\n\tnote text not null default '',\n\tcreated_at timestamptz not null default now(),\n\tdecided_at timestamptz\n);\n\ncreate index if not exists asks_state on asks (state, created_at desc);\ncreate index if not exists asks_asked_by on asks (asked_by, created_at desc);\n",
+	},
 ];
