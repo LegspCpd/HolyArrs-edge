@@ -34,6 +34,8 @@ interface OpenListFile {
 	raw_url?: string;
 }
 
+const TOKEN_LIFE = 20 * 60 * 60 * 1000;
+
 /**
  * Storage over an OpenList-Worker instance. It speaks the OpenList HTTP API
  * (`/api/fs/*`), which is the same on the Worker and the Go build, so the port
@@ -43,54 +45,59 @@ export class OpenListStorage implements Storage {
 	readonly kind = "openlist" as const;
 	readonly root: string;
 	private token: string | null;
-	private tokenFrom: number;
+	private tokenAt = 0;
 	private readonly doFetch: typeof fetch;
 
 	constructor(private readonly options: OpenListOptions) {
 		this.root = cleanKey(options.root ?? "holyarrs");
 		this.token = options.token ?? null;
-		this.tokenFrom = 0;
 		this.doFetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
 	}
 
-	/** Signs in when no token was given, and once more when the old one expires. */
-	private async auth(force = false): Promise<string> {
-		if (this.token && !force && Date.now() - this.tokenFrom < 20 * 60 * 60 * 1000) return this.token;
-		if (this.options.token) {
-			this.token = this.options.token;
-			this.tokenFrom = Date.now();
-			return this.token;
-		}
-		const { username, password } = this.options;
-		if (!username || !password) throw new StorageError("OPENLIST_USERNAME and OPENLIST_PASSWORD, or OPENLIST_TOKEN, must be set", 500);
-		const reply = await this.send<{ token?: string }>("POST", "/api/auth/login", { username, password });
-		const token = reply.data?.token;
-		if (!token) throw new StorageError("OpenList refused the sign-in", 502);
-		this.token = token;
-		this.tokenFrom = Date.now();
-		return token;
-	}
-
-	private async send<T>(method: string, path: string, body?: unknown, retried = false): Promise<OpenListReply<T>> {
-		const auth = await this.auth();
+	/** One HTTP call with a token that is passed in, so signing in never signs in again. */
+	private async raw<T>(method: string, path: string, body: unknown, token: string | null): Promise<OpenListReply<T>> {
 		const headers: Record<string, string> = { "content-type": "application/json" };
-		if (auth) headers["authorization"] = auth;
+		if (token) headers["authorization"] = token;
 		const response = await this.doFetch(new URL(path, this.options.url).toString(), {
 			method,
 			headers,
 			body: body === undefined ? undefined : JSON.stringify(body),
 		});
-		if (!response.ok) throw new StorageError(`OpenList answered ${response.status}`, 502);
 		const reply = (await response.json().catch(() => ({}))) as OpenListReply<T>;
-		if (reply.code !== 200) {
-			// An expired token is the one failure worth retrying once.
-			if (reply.code === 401 && !retried) {
-				await this.auth(true);
-				return this.send<T>(method, path, body, true);
-			}
-			throw new StorageError(reply.message || "OpenList refused the call", reply.code === 401 ? 401 : 502);
-		}
+		if (!response.ok && reply.code === undefined) throw new StorageError(`OpenList answered ${response.status}`, 502);
 		return reply;
+	}
+
+	/** Signs in when no token was given, and once more when the old one expires. */
+	private async auth(force = false): Promise<string> {
+		if (this.token && !force && Date.now() - this.tokenAt < TOKEN_LIFE) return this.token;
+		if (this.options.token) {
+			this.token = this.options.token;
+			this.tokenAt = Date.now();
+			return this.token;
+		}
+		const { username, password } = this.options;
+		if (!username || !password) throw new StorageError("OPENLIST_USERNAME and OPENLIST_PASSWORD, or OPENLIST_TOKEN, must be set", 500);
+		const reply = await this.raw<{ token?: string }>("POST", "/api/auth/login", { username, password }, null);
+		const token = reply.data?.token;
+		if (reply.code !== 200 || !token) throw new StorageError(reply.message || "OpenList refused the sign-in", 502);
+		this.token = token;
+		this.tokenAt = Date.now();
+		return token;
+	}
+
+	private async send<T>(method: string, path: string, body?: unknown): Promise<OpenListReply<T>> {
+		const token = await this.auth();
+		const reply = await this.raw<T>(method, path, body, token);
+		if (reply.code === 200) return reply;
+		// An expired token is the one failure worth retrying once.
+		if (reply.code === 401) {
+			const fresh = await this.auth(true);
+			const again = await this.raw<T>(method, path, body, fresh);
+			if (again.code === 200) return again;
+			throw new StorageError(again.message || "OpenList refused the call", 401);
+		}
+		throw new StorageError(reply.message || "OpenList refused the call", 502);
 	}
 
 	async list(prefix: string): Promise<StoredObject[]> {
@@ -125,11 +132,10 @@ export class OpenListStorage implements Storage {
 			method: "PUT",
 			headers: { "file-path": encodeURIComponent(path), "content-type": "application/octet-stream", authorization: token },
 			body: body as BodyInit,
-			// A stream body cannot be replayed, so the platform must not buffer it.
 			duplex: "half",
 		} as RequestInit & { duplex: string });
 		const reply = (await response.json().catch(() => ({}))) as OpenListReply<null>;
-		if (!response.ok || reply.code !== 200) throw new StorageError(reply.message || `OpenList answered ${response.status}`, 502);
+		if (reply.code !== 200) throw new StorageError(reply.message || `OpenList answered ${response.status}`, 502);
 	}
 
 	async get(key: string, range?: string | null): Promise<Response> {

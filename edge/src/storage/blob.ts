@@ -8,6 +8,17 @@ export interface BlobStore {
 	list(options?: { prefix?: string; directories?: boolean; paginate?: boolean; cursor?: string }): Promise<{ blobs?: Array<{ key: string; etag?: string }>; directories?: string[]; cursor?: string }>;
 }
 
+/** Whatever the SDK answered, as bytes. */
+async function toBytes(value: unknown): Promise<Uint8Array | null> {
+	if (value === null || value === undefined) return null;
+	if (value instanceof ArrayBuffer) return new Uint8Array(value);
+	if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+	if (typeof value === "string") return new TextEncoder().encode(value);
+	const maybeBlob = value as { arrayBuffer?: () => Promise<ArrayBuffer> };
+	if (typeof maybeBlob.arrayBuffer === "function") return new Uint8Array(await maybeBlob.arrayBuffer());
+	return null;
+}
+
 /**
  * Storage over an EdgeOne Blob namespace. Keys are flat, so a "folder" is only
  * the prefix in front of the last slash; there is no move, which this class
@@ -42,14 +53,10 @@ export class BlobStorage implements Storage {
 	}
 
 	async stat(key: string): Promise<StoredObject | null> {
-		try {
-			const head = await this.store.get(this.key(key), { type: "arrayBuffer" });
-			if (head === null || head === undefined) return null;
-			const size = head instanceof ArrayBuffer ? head.byteLength : typeof head === "string" ? head.length : 0;
-			return { key: cleanKey(key), name: cleanKey(key).split("/").pop() ?? "", size, modified: "", dir: false };
-		} catch {
-			return null;
-		}
+		const bytes = await toBytes(await this.store.get(this.key(key), { type: "arrayBuffer" }));
+		if (!bytes) return null;
+		const clean = cleanKey(key);
+		return { key: clean, name: clean.split("/").pop() ?? "", size: bytes.byteLength, modified: "", dir: false };
 	}
 
 	async put(key: string, body: ReadableStream<Uint8Array> | Uint8Array | ArrayBuffer): Promise<void> {
@@ -57,11 +64,10 @@ export class BlobStorage implements Storage {
 	}
 
 	async get(key: string, range?: string | null): Promise<Response> {
-		const answer = (await this.store.get(this.key(key), { type: "arrayBuffer" })) as ArrayBuffer | null;
-		if (!answer) throw new StorageError("not in the blob store", 404);
-		const bytes = answer instanceof ArrayBuffer ? answer : new TextEncoder().encode(String(answer)).buffer;
+		const bytes = await toBytes(await this.store.get(this.key(key), { type: "arrayBuffer" }));
+		if (!bytes) throw new StorageError("not in the blob store", 404);
 		if (range) return sliceRange(bytes, range);
-		return new Response(bytes, { headers: { "content-length": String(bytes.byteLength) } });
+		return new Response(bytes as unknown as BodyInit, { headers: { "content-length": String(bytes.byteLength), "accept-ranges": "bytes" } });
 	}
 
 	async del(key: string): Promise<void> {
@@ -69,9 +75,9 @@ export class BlobStorage implements Storage {
 	}
 
 	async move(from: string, to: string): Promise<void> {
-		const body = (await this.store.get(this.key(from), { type: "arrayBuffer" })) as ArrayBuffer | null;
-		if (!body) throw new StorageError("not in the blob store", 404);
-		await this.store.set(this.key(to), body);
+		const bytes = await toBytes(await this.store.get(this.key(from), { type: "arrayBuffer" }));
+		if (!bytes) throw new StorageError("not in the blob store", 404);
+		await this.store.set(this.key(to), bytes as unknown as Parameters<BlobStore["set"]>[1]);
 		await this.store.delete(this.key(from));
 	}
 
@@ -80,16 +86,16 @@ export class BlobStorage implements Storage {
 	}
 }
 
-/** `bytes=0-1023` over a buffer, so a player can seek a poster or a pack. */
-function sliceRange(body: ArrayBuffer, header: string): Response {
+/** `bytes=0-1023` over the object, so a player can seek a poster or a pack. */
+function sliceRange(body: Uint8Array, header: string): Response {
 	const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
 	if (!match) throw new StorageError("that range is not one this store serves", 416);
 	const total = body.byteLength;
 	const start = match[1] ? Number(match[1]) : 0;
 	const end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
 	if (Number.isNaN(start) || start >= total || start > end) throw new StorageError("that range is outside the object", 416);
-	const part = body.slice(start, end + 1);
-	return new Response(part, {
+	const part = body.subarray(start, end + 1);
+	return new Response(part as unknown as BodyInit, {
 		status: 206,
 		headers: { "content-length": String(part.byteLength), "content-range": `bytes ${start}-${end}/${total}`, "accept-ranges": "bytes" },
 	});
