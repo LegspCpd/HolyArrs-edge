@@ -470,7 +470,7 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 					"go_back",
 					"process_files",
 					"plugin_lists",
-				].map((part) => ({ part, on: true })),
+				].map((part) => ({ part, name: part, on: true, state: "ok", total: 1, working: 1, off: 0, failing: 0 })),
 			}),
 		),
 	);

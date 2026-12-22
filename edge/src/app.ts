@@ -277,8 +277,8 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 			write_wait_p95_ms: 0,
 			write_wait_samples: 0,
 			writes: 0,
-			sources: null,
-			downloaders: null,
+			sources: [],
+			downloaders: [],
 			live_clients: 0,
 		});
 	});
