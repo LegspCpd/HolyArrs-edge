@@ -4,7 +4,7 @@ import { cards, cardById } from "../catalogs";
 import { checkCard, CardError, type Query } from "./card";
 import { searchCard, SearchError } from "./search";
 
-export type Guard = (req: Request) => Promise<Response | null>;
+export type SourceGuard = (req: Request) => Promise<Response | null>;
 
 function queryOf(body: Record<string, unknown> | null): Query {
 	const number = (value: unknown): number | undefined => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
@@ -27,12 +27,12 @@ function queryOf(body: Record<string, unknown> | null): Query {
  * the sources module: it never adds a Source, it asks a card that is already
  * built into the deployment.
  */
-export function registerSourceRoutes(router: Router, guard: Guard): void {
-	const route = (handler: (req: Request) => Promise<Response>) => async (req: Request) => {
+export function registerSourceRoutes(router: Router, guard: SourceGuard): void {
+	const route = (handler: (req: Request, params: Record<string, string>) => Promise<Response>) => async (req: Request, params: Record<string, string>) => {
 		const refused = await guard(req);
 		if (refused) return refused;
 		try {
-			return await handler(req);
+			return await handler(req, params);
 		} catch (err) {
 			if (err instanceof SearchError) return fail(err.status, err.message);
 			if (err instanceof CardError) return fail(400, err.message);

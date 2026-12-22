@@ -55,6 +55,8 @@ interface CompiledField {
 
 /** A row of an answer: a JSON entry, or one `<item>` of a feed. */
 export interface Row {
+	/** The entry and the objects above it, for a JSON answer's `^` paths. */
+	ups?: unknown[];
 	get(path: string, attr?: string): string;
 }
 
@@ -236,10 +238,6 @@ function absolute(base: string, value: string): string {
 }
 
 // --- JSON answers -----------------------------------------------------------
-
-interface JsonRow extends Row {
-	ups: unknown[];
-}
 
 /** Follows the items path; `*` goes into every entry of a list or an object. */
 export function jsonRows(raw: string, path: string[]): Row[] {
