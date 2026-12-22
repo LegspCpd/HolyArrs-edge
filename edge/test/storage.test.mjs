@@ -228,3 +228,80 @@ test("the store routes need the owner and answer a signed-in one", async () => {
 	assert.equal((await signed("/api/v1/storage/move", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ from: "a", to: "b" }) })).status, 200);
 	assert.equal((await signed("/api/v1/storage/upload", { method: "POST", body: new Uint8Array([1]) })).status, 400, "a raw upload needs a name");
 });
+
+test("Blob serves a suffix range, which is how a player reads an MP4 index", async () => {
+	const objects = new Map([["holyarrs/films/a.mp4", new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).buffer]]);
+	const blob = new BlobStorage({ set: async () => {}, get: async (key) => objects.get(key) ?? null, delete: async () => {}, list: async () => ({ blobs: [] }) }, "holyarrs");
+
+	const tail = await blob.get("films/a.mp4", "bytes=-3");
+	assert.equal(tail.status, 206);
+	assert.equal(tail.headers.get("content-range"), "bytes 7-9/10");
+	assert.deepEqual([...new Uint8Array(await tail.arrayBuffer())], [8, 9, 10]);
+
+	const head = await blob.get("films/a.mp4", "bytes=0-1");
+	assert.equal(head.status, 206);
+	assert.deepEqual([...new Uint8Array(await head.arrayBuffer())], [1, 2]);
+
+	const open = await blob.get("films/a.mp4", "bytes=8-");
+	assert.equal(open.headers.get("content-range"), "bytes 8-9/10");
+
+	await assert.rejects(() => blob.get("films/a.mp4", "bytes=99-100"), /outside the object/);
+});
+
+test("Blob lists one level with folders, the same shape OpenList answers", async () => {
+	const keys = ["holyarrs/artwork/top.jpg", "holyarrs/artwork/2026/poster.jpg"];
+	const store = {
+		async set() {},
+		async get() {},
+		async delete() {},
+		async list({ prefix, directories }) {
+			const under = keys.filter((key) => key.startsWith(prefix ?? ""));
+			if (!directories) return { blobs: under.map((key) => ({ key })) };
+			const folders = new Set();
+			const blobs = [];
+			for (const key of under) {
+				const rest = key.slice((prefix ?? "").length);
+				const at = rest.indexOf("/");
+				if (at >= 0) folders.add(`${prefix ?? ""}${rest.slice(0, at)}`);
+				else blobs.push({ key });
+			}
+			return { blobs, directories: [...folders] };
+		},
+	};
+	const blob = new BlobStorage(store, "holyarrs");
+	const listed = await blob.list("artwork");
+	assert.deepEqual(
+		listed.map((o) => [o.key, o.dir]),
+		[
+			["artwork/2026", true],
+			["artwork/top.jpg", false],
+		],
+	);
+});
+
+test("OpenList signs in again when an upload meets an expired token", async () => {
+	let logins = 0;
+	let puts = 0;
+	const client = new OpenListStorage({
+		url: "https://ol.example.com",
+		username: "holyarrs",
+		password: "secret",
+		fetchImpl: async (url, init = {}) => {
+			const path = new URL(String(url)).pathname;
+			if (path === "/api/auth/login") {
+				logins += 1;
+				return new Response(JSON.stringify({ code: 200, message: "success", data: { token: `t${logins}` } }), { status: 200 });
+			}
+			if (path === "/api/fs/put") {
+				puts += 1;
+				const expired = (init.headers ?? {})["authorization"] === "t1";
+				return new Response(JSON.stringify(expired ? { code: 401, message: "token is expired" } : { code: 200, message: "success" }), { status: 200 });
+			}
+			return new Response(JSON.stringify({ code: 200, message: "success", data: null }), { status: 200 });
+		},
+	});
+
+	await client.put("artwork/a.jpg", new Uint8Array([1, 2]));
+	assert.equal(logins, 2, "it signs in again");
+	assert.equal(puts, 2, "and sends the bytes once more");
+});

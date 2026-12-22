@@ -20,7 +20,7 @@ export async function storageFromEnv(env: StorageEnv): Promise<Storage | null> {
 	const root = env.STORAGE_ROOT ?? "holyarrs";
 	const choice = (env.STORAGE_DRIVER ?? "").toLowerCase();
 	if (choice === "blob" || (!choice && !env.OPENLIST_URL && env.BLOB_STORE)) {
-		return openBlob(env.BLOB_STORE ?? root, root);
+		return openBlob(env.BLOB_STORE ?? "holyarrs", root);
 	}
 	if (env.OPENLIST_URL || choice === "openlist") {
 		if (!env.OPENLIST_URL) return null;

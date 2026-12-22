@@ -127,15 +127,22 @@ export class OpenListStorage implements Storage {
 
 	async put(key: string, body: ReadableStream<Uint8Array> | Uint8Array | ArrayBuffer): Promise<void> {
 		const path = underRoot(this.root, key);
-		const token = await this.auth();
-		const response = await this.doFetch(new URL("/api/fs/put", this.options.url).toString(), {
-			method: "PUT",
-			headers: { "file-path": encodeURIComponent(path), "content-type": "application/octet-stream", authorization: token },
-			body: body as BodyInit,
-			duplex: "half",
-		} as RequestInit & { duplex: string });
-		const reply = (await response.json().catch(() => ({}))) as OpenListReply<null>;
-		if (reply.code !== 200) throw new StorageError(reply.message || `OpenList answered ${response.status}`, 502);
+		const write = async (token: string): Promise<OpenListReply<null>> => {
+			const response = await this.doFetch(new URL("/api/fs/put", this.options.url).toString(), {
+				method: "PUT",
+				headers: { "file-path": encodeURIComponent(path), "content-type": "application/octet-stream", authorization: token },
+				body: body as BodyInit,
+				duplex: "half",
+			} as RequestInit & { duplex: string });
+			return (await response.json().catch(() => ({}))) as OpenListReply<null>;
+		};
+		let reply = await write(await this.auth());
+		// A token OpenList no longer accepts: sign in again, but only when the body
+		// can be sent twice. A stream is already spent by the first attempt.
+		if (reply.code === 401 && typeof (body as ReadableStream<Uint8Array>).getReader !== "function") {
+			reply = await write(await this.auth(true));
+		}
+		if (reply.code !== 200) throw new StorageError(reply.message || "OpenList refused the upload", reply.code === 401 ? 401 : 502);
 	}
 
 	async get(key: string, range?: string | null): Promise<Response> {

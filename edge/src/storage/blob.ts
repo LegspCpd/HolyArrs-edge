@@ -2,7 +2,7 @@ import { StorageError, cleanKey, type Storage, type StoredObject } from "./types
 
 /** The part of an EdgeOne Blob store this port uses. The real one comes from `@edgeone/pages-blob`. */
 export interface BlobStore {
-	set(key: string, value: string | ArrayBuffer | Uint8Array | ReadableStream): Promise<void>;
+	set(key: string, value: string | ArrayBuffer | Blob | ReadableStream): Promise<void>;
 	get(key: string, options?: { type?: "text" | "json" | "arrayBuffer" | "blob" | "stream"; consistency?: "eventual" | "strong" }): Promise<unknown>;
 	delete(key: string): Promise<void>;
 	list(options?: { prefix?: string; directories?: boolean; paginate?: boolean; cursor?: string }): Promise<{ blobs?: Array<{ key: string; etag?: string }>; directories?: string[]; cursor?: string }>;
@@ -17,6 +17,12 @@ async function toBytes(value: unknown): Promise<Uint8Array | null> {
 	const maybeBlob = value as { arrayBuffer?: () => Promise<ArrayBuffer> };
 	if (typeof maybeBlob.arrayBuffer === "function") return new Uint8Array(await maybeBlob.arrayBuffer());
 	return null;
+}
+
+/** The SDK writes `ArrayBuffer`, `Blob`, `string` or a stream; a view is sent as its own bytes. */
+function toInput(value: ReadableStream<Uint8Array> | Uint8Array | ArrayBuffer): string | ArrayBuffer | Blob | ReadableStream {
+	if (ArrayBuffer.isView(value)) return (value as Uint8Array).buffer.slice((value as Uint8Array).byteOffset, (value as Uint8Array).byteOffset + (value as Uint8Array).byteLength);
+	return value;
 }
 
 /**
@@ -40,16 +46,29 @@ export class BlobStorage implements Storage {
 		return this.root ? `${this.root}/${clean}` : clean;
 	}
 
+	/** A full store key back to a HolyArrs key. */
+	private strip(key: string): string {
+		if (!this.root) return key;
+		if (key === this.root) return "";
+		return key.startsWith(`${this.root}/`) ? key.slice(this.root.length + 1) : key;
+	}
+
 	async list(prefix: string): Promise<StoredObject[]> {
 		const at = this.key(prefix);
-		const answer = await this.store.list({ prefix: at ? `${at}/` : "", paginate: true });
-		return (answer.blobs ?? []).map((blob) => ({
-			key: this.root ? blob.key.slice(this.root.length + 1) : blob.key,
-			name: blob.key.split("/").pop() ?? "",
-			size: 0,
-			modified: "",
-			dir: false,
-		}));
+		const under = at ? `${at}/` : "";
+		// `directories` makes the SDK group by the next slash, which is the same
+		// shape OpenList answers with: one level, folders marked as folders.
+		const answer = await this.store.list({ prefix: under, directories: true, paginate: true });
+		const files = (answer.blobs ?? [])
+			.map((blob) => this.strip(blob.key))
+			.filter((key) => key.startsWith(under) || !under)
+			.filter((key) => !key.slice(under.length).includes("/"))
+			.map((key) => ({ key, name: key.split("/").pop() ?? "", size: 0, modified: "", dir: false }));
+		const folders = (answer.directories ?? [])
+			.map((dir) => this.strip(dir.replace(/\/+$/, "")))
+			.filter((key) => key !== "")
+			.map((key) => ({ key, name: key.split("/").pop() ?? "", size: 0, modified: "", dir: true }));
+		return [...folders, ...files];
 	}
 
 	async stat(key: string): Promise<StoredObject | null> {
@@ -60,7 +79,7 @@ export class BlobStorage implements Storage {
 	}
 
 	async put(key: string, body: ReadableStream<Uint8Array> | Uint8Array | ArrayBuffer): Promise<void> {
-		await this.store.set(this.key(key), body as Parameters<BlobStore["set"]>[1]);
+		await this.store.set(this.key(key), toInput(body));
 	}
 
 	async get(key: string, range?: string | null): Promise<Response> {
@@ -77,7 +96,7 @@ export class BlobStorage implements Storage {
 	async move(from: string, to: string): Promise<void> {
 		const bytes = await toBytes(await this.store.get(this.key(from), { type: "arrayBuffer" }));
 		if (!bytes) throw new StorageError("not in the blob store", 404);
-		await this.store.set(this.key(to), bytes as unknown as Parameters<BlobStore["set"]>[1]);
+		await this.store.set(this.key(to), toInput(bytes));
 		await this.store.delete(this.key(from));
 	}
 
@@ -86,13 +105,28 @@ export class BlobStorage implements Storage {
 	}
 }
 
-/** `bytes=0-1023` over the object, so a player can seek a poster or a pack. */
+/**
+ * `bytes=0-1023` (a range), `bytes=-500` (the last 500) and `bytes=100-` (the
+ * rest) over the object, so a player can seek a poster or a pack.
+ */
 function sliceRange(body: Uint8Array, header: string): Response {
 	const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
 	if (!match) throw new StorageError("that range is not one this store serves", 416);
 	const total = body.byteLength;
-	const start = match[1] ? Number(match[1]) : 0;
-	const end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
+	const [, from, to] = match;
+	if (!from && !to) throw new StorageError("that range is not one this store serves", 416);
+	let start: number;
+	let end: number;
+	if (!from) {
+		// A suffix range: the last N bytes, which is how a player reads an MP4 index.
+		const last = Number(to);
+		if (!Number.isFinite(last) || last <= 0) throw new StorageError("that range is outside the object", 416);
+		start = Math.max(0, total - last);
+		end = total - 1;
+	} else {
+		start = Number(from);
+		end = to ? Math.min(Number(to), total - 1) : total - 1;
+	}
 	if (Number.isNaN(start) || start >= total || start > end) throw new StorageError("that range is outside the object", 416);
 	const part = body.subarray(start, end + 1);
 	return new Response(part as unknown as BodyInit, {
