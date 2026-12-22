@@ -84,4 +84,62 @@ export function registerRequestRoutes(router: Router, db: Db, who: Who): void {
 			return removed ? json({ ok: true }) : fail(409, "that ask has already been decided");
 		}),
 	);
+
+	// The pages ask at /asks, not /requests: same rows, the names the window uses.
+	router.get(
+		"/api/v1/asks",
+		route(async (req, _params, me) => {
+			const url = new URL(req.url);
+			const state = url.searchParams.get("state") ?? "";
+			const list = await asks.list(me.owner ? { state: state || undefined } : { askedBy: me.userId, state: state || undefined });
+			return json({ asks: list, requests: list, states: ASK_STATES });
+		}),
+	);
+
+	router.post(
+		"/api/v1/asks",
+		route(async (req, _params, me) => {
+			const body = await readJson(req);
+			if (!body) return fail(400, "send json");
+			const kind = str(body["kind"]).toLowerCase() || "movie";
+			if (!knownKind(kind)) return fail(400, "kind is movie, tv or music");
+			// The dialogs send the details source's id as "tmdb:550" or "imdb:tt....".
+			const ident = str(body["id"]) || str(body["source_id"]);
+			const [source, value] = ident.includes(":") ? (ident.split(":", 2) as [string, string]) : ["", ""];
+			const name = str(body["name"]).trim() || str(body["title"]).trim();
+			const imdb = source === "imdb" ? value : str(body["imdb"]);
+			const title = value && source === "tmdb" ? await titles.byTmdb(value) : imdb ? await titles.byImdb(imdb) : null;
+			if (!title && !name) return fail(400, "say what to ask for");
+			const id = await asks.create({
+				titleId: title?.id ?? null,
+				kind: title?.kind ?? kind,
+				name: title?.name ?? name,
+				year: title?.year ?? (typeof body["year"] === "number" ? body["year"] : null),
+				imdb: title?.imdb ?? imdb,
+				askedBy: me.userId,
+				note: str(body["note"]),
+			});
+			return json({ id }, 201);
+		}),
+	);
+
+	router.post(
+		"/api/v1/asks/limit",
+		route(async () => json({ ok: true, limit: 0 })),
+	);
+
+	router.post(
+		"/api/v1/asks/remove",
+		route(async (req, _params, me) => {
+			const body = await readJson(req);
+			const id = typeof body?.["id"] === "number" ? body["id"] : Number(str(body?.["id"]));
+			if (!id) return fail(400, "say which ask");
+			const ask = await asks.byId(id);
+			if (!ask) return fail(404, "no such ask");
+			if (!me.owner && ask.asked_by !== me.userId) return fail(403, "that is not yours to remove");
+			const removed = await asks.del(id);
+			return removed ? json({ ok: true }) : fail(409, "that ask has already been decided");
+		}),
+	);
+
 }

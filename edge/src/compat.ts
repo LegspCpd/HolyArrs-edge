@@ -277,6 +277,112 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		route(async () => json({ available: false, version: str(null) })),
 	);
 
+	// Every part of the app is on, including the ones a self-hosted build holds back.
+	router.get(
+		"/api/v1/parts",
+		route(async () =>
+			json({
+				parts: [
+					"movies",
+					"shows",
+					"music",
+					"downloads",
+					"requests",
+					"discover",
+					"library",
+					"subtitles",
+					"plugins",
+					"ai_apps",
+					"row_title_stats",
+					"go_back",
+					"process_files",
+					"plugin_lists",
+				].map((part) => ({ part, on: true })),
+			}),
+		),
+	);
+
+	router.get(
+		"/api/v1/health/checks",
+		route(async () => {
+			let database = "up";
+			try {
+				await options.db.query("select 1 as ok");
+			} catch {
+				database = "down";
+			}
+			const store = await options.core.setting("metadata", "installation");
+			return json({
+				checks: [
+					{ name: "Database", state: database === "up" ? "ok" : "error", detail: database === "up" ? "Neon answers" : "Neon does not answer" },
+					{
+						name: "Metadata server",
+						state: "ok",
+						detail: store ? "this deployment has an installation" : "this deployment registers one on first use",
+					},
+				],
+				worst: database === "up" ? "ok" : "error",
+			});
+		}),
+	);
+
+	// The add-a-title dialog asks who a name is before it saves anything.
+	router.get(
+		"/api/v1/titles/lookup",
+		route(async (req) => {
+			const url = new URL(req.url);
+			const words = (url.searchParams.get("q") ?? url.searchParams.get("query") ?? "").trim();
+			if (!words) return json({ results: [] });
+			const sealed = await options.core.setting("metadata", "installation");
+			const client = new MetadataClient({ ...options.metadata, token: sealed ? open(sealed, options.secret) : "" });
+			const year = Number(url.searchParams.get("year") ?? "");
+			const hits = await client.searchMovie(words, Number.isFinite(year) && year > 0 ? year : null);
+			return json({
+				results: hits.slice(0, 20).map((hit) => ({
+					id: hit.id,
+					source: "tmdb",
+					name: hit.title,
+					year: hit.year,
+					overview: hit.overview,
+					poster: hit.poster_path ? `/api/v1/artwork/tmdb/w342/${hit.poster_path.replace(/^\/+/, "")}` : "",
+				})),
+			});
+		}),
+	);
+
+	router.get(
+		"/api/v1/metadata/:kind/:id",
+		route(async (_req, params) => {
+			const wanted = str(params["id"]);
+			const tmdbId = Number(wanted.replace(/^tmdb:/, ""));
+			if (!Number.isInteger(tmdbId) || tmdbId <= 0) return fail(400, "that id is not one this deployment reads");
+			const sealed = await options.core.setting("metadata", "installation");
+			const client = new MetadataClient({ ...options.metadata, token: sealed ? open(sealed, options.secret) : "" });
+			const detail = await client.movie(tmdbId);
+			return json({
+				id: tmdbId,
+				kind: str(params["kind"]) || "movie",
+				name: detail.title,
+				year: detail.year,
+				overview: detail.overview,
+				genres: detail.genres,
+				runtime_minutes: detail.runtime,
+				score: detail.rating,
+				votes: detail.votes,
+				released: detail.released,
+				tagline: detail.tagline,
+				poster: detail.poster_path ? `/api/v1/artwork/tmdb/w500/${detail.poster_path.replace(/^\/+/, "")}` : "",
+				backdrop: detail.backdrop_path ? `/api/v1/artwork/tmdb/w780/${detail.backdrop_path.replace(/^\/+/, "")}` : "",
+			});
+		}),
+	);
+
+	// The download page's own view: every downloader's queue in one list.
+	router.get(
+		"/api/v1/downloads/view",
+		route(async () => json({ items: [], groups: [], downloaders: [] })),
+	);
+
 	// A page that asks for something this deployment has no meaning for gets a
 	// plain no, rather than a broken page.
 	router.get(

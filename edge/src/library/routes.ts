@@ -24,6 +24,9 @@ export interface LibraryOptions {
 
 const INSTALLATION = "installation";
 
+/** The sizes the picture server answers; anything else is a 400 there. */
+const SIZES = new Set(["w92", "w154", "w185", "w300", "w342", "w500", "w780", "w1280", "h632", "original"]);
+
 /**
  * The library as the store holds it: folders the owner put there, each read as
  * a title, matched against the metadata server, and shown with its poster, its
@@ -32,6 +35,8 @@ const INSTALLATION = "installation";
 export function registerLibraryRoutes(router: Router, options: LibraryOptions): void {
 	const titles = new TitlesStore(options.db);
 	const files = new LibraryStore(options.db);
+	// Pictures go through this deployment, so the browser never needs the token.
+	const picture = "/api/v1/artwork/tmdb";
 	const root = (options.root ?? "library").replace(/^\/+|\/+$/g, "");
 
 	/** The metadata client for this deployment, registering once and keeping the token sealed. */
@@ -144,8 +149,8 @@ export function registerLibraryRoutes(router: Router, options: LibraryOptions): 
 						title,
 						metadata: title.metadata,
 						files: own,
-						posterUrl: title.metadata?.poster_path ? meta.imageUrl(title.metadata.poster_path, "w500") : "",
-						backdropUrl: title.metadata?.backdrop_path ? meta.imageUrl(title.metadata.backdrop_path, "w780") : "",
+						posterUrl: title.metadata?.poster_path ? `${picture}/w500/${title.metadata.poster_path.replace(/^\/+/, "")}` : "",
+						backdropUrl: title.metadata?.backdrop_path ? `${picture}/w780/${title.metadata.backdrop_path.replace(/^\/+/, "")}` : "",
 					}),
 				);
 			}
@@ -168,11 +173,12 @@ export function registerLibraryRoutes(router: Router, options: LibraryOptions): 
 				title,
 				metadata: title.metadata,
 				files: own,
-				posterUrl: title.metadata?.poster_path ? meta.imageUrl(title.metadata.poster_path, "w500") : "",
-				backdropUrl: title.metadata?.backdrop_path ? meta.imageUrl(title.metadata.backdrop_path, "w780") : "",
+				posterUrl: title.metadata?.poster_path ? `${picture}/w500/${title.metadata.poster_path.replace(/^\/+/, "")}` : "",
+				backdropUrl: title.metadata?.backdrop_path ? `${picture}/w780/${title.metadata.backdrop_path.replace(/^\/+/, "")}` : "",
 			});
 			await remember(meta, before);
-			return json({ title: view, files: own });
+			// The title page reads a TitleView, not a wrapper.
+			return json(view);
 		}),
 	);
 
@@ -219,7 +225,7 @@ export function registerLibraryRoutes(router: Router, options: LibraryOptions): 
 			const hits = await meta.searchMovie(query, Number.isFinite(year) && year > 0 ? year : null);
 			await remember(meta, before);
 			return json({
-				hits: hits.slice(0, 12).map((hit) => ({ ...hit, poster_url: meta.imageUrl(hit.poster_path, "w200") })),
+				hits: hits.slice(0, 12).map((hit) => ({ ...hit, poster_url: hit.poster_path ? `${picture}/w342/${hit.poster_path.replace(/^\/+/, "")}` : "" })),
 			});
 		}),
 	);
@@ -250,7 +256,9 @@ export function registerLibraryRoutes(router: Router, options: LibraryOptions): 
 		try {
 			const meta = await client();
 			const before = meta.installation;
-			const picture = await meta.image(str(params["size"]) || "w500", str(params["file"]));
+			const size = str(params["size"]) || "w500";
+			if (!SIZES.has(size)) return fail(400, "that picture size is not one this server serves");
+			const picture = await meta.image(size, str(params["file"]));
 			await remember(meta, before);
 			const headers = new Headers();
 			for (const name of ["content-type", "content-length", "etag", "last-modified"]) {

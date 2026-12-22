@@ -123,6 +123,12 @@ export class TitlesStore {
 		return row ? { id: Number(row.id), kind: row.kind, name: row.name, year: row.year, imdb: row.imdb, tmdb: row.tmdb, tvdb: row.tvdb } : null;
 	}
 
+	async byTmdb(tmdb: string): Promise<TitleView | null> {
+		const rows = await this.db.query<Row>("select id, kind, name, year, imdb, tmdb, tvdb from titles where tmdb = $1 limit 1", [tmdb]);
+		const row = rows[0];
+		return row ? { id: Number(row.id), kind: row.kind, name: row.name, year: row.year, imdb: row.imdb, tmdb: row.tmdb, tvdb: row.tvdb } : null;
+	}
+
 	async create(entry: { kind: string; name: string; year?: number | null; imdb?: string; tmdb?: string; tvdb?: string }): Promise<number> {
 		const rows = await this.db.query<{ id: number | string }>(
 			`insert into titles (kind, name, year, imdb, tmdb, tvdb) values ($1, $2, $3, $4, $5, $6) returning id`,

@@ -52,7 +52,22 @@ interface UserRow extends Record<string, unknown> {
 }
 
 function userView(row: UserRow) {
-	return { id: Number(row.id), name: row.name, display_name: row.display_name, role: row.role, state: row.state };
+	const owner = row.role === "owner" || row.role === "admin";
+	return {
+		id: Number(row.id),
+		name: row.name,
+		display_name: row.display_name,
+		role: row.role,
+		state: row.state,
+		// What the shell reads to decide what to draw. An edge deployment has no
+		// CSRF token, no single sign-on and no parts of the app switched off.
+		csrf: "",
+		via: "password",
+		perms: owner ? ["manage_library", "settings", "requests", "downloads"] : ["requests"],
+		maxRating: 0,
+		kid: false,
+		owner,
+	};
 }
 
 /**
@@ -96,6 +111,18 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 
 	router.get("/healthz", () => json({ ok: true }));
 	router.get("/ping", () => text("pong"));
+	// The edge router only reaches this function under /api, so the probes live
+	// there as well as at the root.
+	router.get("/api/healthz", () => json({ ok: true }));
+	router.get("/api/ping", () => text("pong"));
+	router.get("/api/readyz", async () => {
+		try {
+			await options.db.query("select 1 as ok");
+			return json({ ok: true, database: "up" });
+		} catch {
+			return json({ ok: false, database: "down" }, 503);
+		}
+	});
 	router.get("/readyz", async () => {
 		try {
 			await options.db.query("select 1 as ok");
@@ -224,7 +251,9 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 			titles = 0;
 		}
 		return json({
-			rows: [],
+			// No rows means "this deployment has none to show": the page draws its own
+			// empty state rather than a row of nothing.
+			rows: null,
 			owner: Boolean(row && (row.role === "owner" || row.role === "admin")),
 			kid: false,
 			arrived: [],
@@ -233,7 +262,7 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 			soon: [],
 			missing_count: 0,
 			ask_progress: {},
-			library: { movie: { titles, items: titles, state: "owned" } },
+			library: { movie: { titles, parts: titles, on_disk: titles, missing: 0, downloading: 0, size: 0 } },
 		});
 	});
 
@@ -411,6 +440,9 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		path === "/healthz" ||
 		path === "/ping" ||
 		path === "/readyz" ||
+		path === "/api/healthz" ||
+		path === "/api/ping" ||
+		path === "/api/readyz" ||
 		path.startsWith("/api/v1/meta") ||
 		path.startsWith("/api/v1/health") ||
 		path.startsWith("/api/v1/plugins") ||
