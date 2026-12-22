@@ -101,6 +101,54 @@ export function registerLibraryRoutes(router: Router, options: LibraryOptions): 
 		}),
 	);
 
+	// A wrong match is fixed by hand: the owner gives the TMDB id and the details follow.
+	router.post(
+		"/api/v1/library/:id/match",
+		route(async (req, params) => {
+			const titleId = Number(params["id"] ?? 0);
+			const body = await readJson(req);
+			const tmdbId = typeof body?.["tmdb_id"] === "number" ? body["tmdb_id"] : Number(str(body?.["tmdb_id"]));
+			if (!titleId || !Number.isInteger(tmdbId) || tmdbId <= 0) return fail(400, "give a title id and a TMDB id");
+			const meta = await client();
+			const before = meta.installation;
+			const detail = await meta.movie(tmdbId);
+			await titles.putMetadata(titleId, {
+				tmdb_id: detail.id,
+				matched_name: detail.title,
+				poster_path: detail.poster_path,
+				backdrop_path: detail.backdrop_path,
+				overview: detail.overview,
+				language: detail.language,
+				rating: detail.rating,
+				votes: detail.votes,
+				runtime: detail.runtime,
+				genres: detail.genres.join(","),
+				released: detail.released,
+				tagline: detail.tagline,
+			});
+			await remember(meta, before);
+			return json({ ok: true, title: detail.title, year: detail.year, poster_url: meta.imageUrl(detail.poster_path, "w500") });
+		}),
+	);
+
+	// The search behind the picker a person uses to fix a match.
+	router.get(
+		"/api/v1/library/search",
+		route(async (req) => {
+			const url = new URL(req.url);
+			const query = (url.searchParams.get("query") ?? "").trim();
+			if (!query) return fail(400, "say what to look for");
+			const year = Number(url.searchParams.get("year") ?? "");
+			const meta = await client();
+			const before = meta.installation;
+			const hits = await meta.searchMovie(query, Number.isFinite(year) && year > 0 ? year : null);
+			await remember(meta, before);
+			return json({
+				hits: hits.slice(0, 12).map((hit) => ({ ...hit, poster_url: meta.imageUrl(hit.poster_path, "w200") })),
+			});
+		}),
+	);
+
 	router.get(
 		"/api/v1/library",
 		route(async () => {

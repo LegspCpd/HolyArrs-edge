@@ -60,6 +60,7 @@ GET  /api/v1/library/files
 
 POST /api/v1/library/scan        GET  /api/v1/library
 GET  /api/v1/artwork/tmdb/:size/:file
+GET  /api/v1/library/search      POST /api/v1/library/:id/match
 
 POST /api/cron/tick
 ```
