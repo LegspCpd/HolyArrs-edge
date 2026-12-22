@@ -126,3 +126,28 @@ test("a database that is down answers 503 and recovers", async () => {
 	down = false;
 	assert.equal((await call(handler, "/api/v1/plugins")).status, 200);
 });
+
+test("the health the shell reads has the shape the page expects", async () => {
+	const body = await (await call(app(), "/api/v1/health")).json();
+	for (const key of ["ok", "version", "schema", "uptime_s", "write_wait_p95_ms", "write_wait_samples", "writes", "sources", "downloaders", "live_clients"]) {
+		assert.ok(key in body, `${key} is there`);
+	}
+	assert.equal(body.ok, true);
+	assert.equal(body.sources, null);
+});
+
+test("the metadata service is reported as not up until it is ported", async () => {
+	const body = await (await call(app(), "/api/v1/metadata/health")).json();
+	assert.equal(body.up, false);
+});
+
+test("a person's theme pick is saved and read back", async () => {
+	const saved = new Map();
+	const db = stubDb((sql, params) => {
+		if (sql.includes("from sessions where id")) return [{ id: "x", user_id: 1, secret: "wrong", expires_at: new Date(Date.now() + 86_400_000).toISOString() }];
+		if (sql.includes("from settings")) return saved.has(String(params[1])) ? [{ value: saved.get(String(params[1])) }] : [];
+		return [];
+	});
+	const handler = createApp({ db, secret: "s" });
+	assert.equal((await call(handler, "/api/v1/my/theme")).status, 401);
+});

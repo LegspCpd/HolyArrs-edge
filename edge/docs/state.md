@@ -24,6 +24,8 @@ GET  /healthz  /ping  /readyz  /api/v1/meta
 GET  /api/v1/auth/state          POST /api/v1/auth/setup
 POST /api/v1/auth/login          POST /api/v1/auth/logout
 GET  /api/v1/auth/me
+GET  /api/v1/health              GET  /api/v1/metadata/health
+GET  /api/v1/my/theme            PUT  /api/v1/my/theme
 
 GET  /api/v1/plugins             GET  /api/v1/languages
 GET  /api/v1/my/themes           GET  /api/v1/public/themes/:id

@@ -176,6 +176,58 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		return json(userView(row));
 	});
 
+	// --- what the shell asks for on every page ----------------------------
+
+	const defaultPick = { id: "holyarrs", mode: "system", accent: "", colour_blind: false };
+
+	router.get("/api/v1/health", async () => {
+		let ok = true;
+		try {
+			await options.db.query("select 1 as ok");
+		} catch {
+			ok = false;
+		}
+		return json({
+			ok,
+			version: options.version ?? "0.0.0-edge",
+			schema: MIGRATIONS.length,
+			uptime_s: Math.round(process.uptime?.() ?? 0),
+			write_wait_p95_ms: 0,
+			write_wait_samples: 0,
+			writes: 0,
+			sources: null,
+			downloaders: null,
+			live_clients: 0,
+		});
+	});
+
+	// The metadata service is not ported yet; saying so keeps the page honest
+	// instead of showing an empty catalogue as if it were the real one.
+	router.get("/api/v1/metadata/health", () => json({ up: false }));
+
+	router.get("/api/v1/my/theme", async (req) => {
+		const session = await sessionFrom(req);
+		if (!session) return fail(401, "sign in first");
+		const saved = await core.setting("accounts", `theme_pick:${session.userId}`);
+		const pick = saved ? (JSON.parse(saved) as typeof defaultPick) : defaultPick;
+		return json({ pick, default: defaultPick, saved: Boolean(saved) });
+	});
+
+	router.put("/api/v1/my/theme", async (req) => {
+		const session = await sessionFrom(req);
+		if (!session) return fail(401, "sign in first");
+		const body = await readJson(req);
+		if (!body) return fail(400, "send json");
+		const pick = {
+			id: str(body["id"]) || defaultPick.id,
+			mode: ["light", "dark", "system"].includes(str(body["mode"])) ? str(body["mode"]) : defaultPick.mode,
+			accent: /^#[0-9a-f]{6}$/i.test(str(body["accent"])) ? str(body["accent"]) : "",
+			colour_blind: body["colour_blind"] === true,
+		};
+		await core.putSetting("accounts", `theme_pick:${session.userId}`, JSON.stringify(pick));
+		return json({ ok: true, pick });
+	});
+
 	// --- add-ons, read from the lists built into this deployment -----------
 
 	router.get("/api/v1/plugins", () => json({ plugins: pluginCatalog(), counters: catalogCounters() }));
