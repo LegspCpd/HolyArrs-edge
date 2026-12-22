@@ -1,11 +1,11 @@
-import type { Router } from "../router";
-import { fail, json, readJson, str } from "../http";
-import type { Db } from "../db";
-import { CoreStore } from "../stores/core";
-import { TitlesStore } from "../stores/titles";
-import { MetadataClient } from "../metadata/client";
-import { open, seal } from "../secrets";
-import type { ImportGuard } from "../importer/routes";
+import type { Router } from "./router";
+import { fail, json, readJson, str } from "./http";
+import type { Db } from "./db";
+import { CoreStore } from "./stores/core";
+import { TitlesStore } from "./stores/titles";
+import { MetadataClient } from "./metadata/client";
+import { open, seal } from "./secrets";
+import type { ImportGuard } from "./importer/routes";
 
 export interface CompatOptions {
 	db: Db;
