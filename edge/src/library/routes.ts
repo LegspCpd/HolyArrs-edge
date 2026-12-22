@@ -78,9 +78,18 @@ export function registerLibraryRoutes(router: Router, options: LibraryOptions): 
 					}
 					const detail = await meta.movie(best.hit.id);
 					await titles.putMetadata(titleId, {
-						...detail,
+						tmdb_id: detail.id,
 						matched_name: detail.title,
+						poster_path: detail.poster_path,
+						backdrop_path: detail.backdrop_path,
+						overview: detail.overview,
+						language: detail.language,
+						rating: detail.rating,
+						votes: detail.votes,
+						runtime: detail.runtime,
 						genres: detail.genres.join(","),
+						released: detail.released,
+						tagline: detail.tagline,
 					});
 					matched += 1;
 				} catch (err) {
