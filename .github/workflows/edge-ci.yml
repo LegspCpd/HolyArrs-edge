@@ -56,7 +56,7 @@ jobs:
           node -e "JSON.parse(require('node:fs').readFileSync('edgeone.json', 'utf8')); console.log('edgeone.json parses')"
 
       - name: Unit tests
-        run: node --test edge/test/
+        run: node --test edge/test/*.test.mjs
 
   web:
     name: Official web app builds

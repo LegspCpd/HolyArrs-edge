@@ -9,7 +9,7 @@
 		"edge:check": "tsc -p edge/tsconfig.json",
 		"edge:build": "node edge/scripts/build.mjs",
 		"edge:build:api": "node edge/scripts/build.mjs --skip-web",
-		"edge:test": "node --test edge/test/"
+		"edge:test": "node --test edge/test/*.test.mjs"
 	},
 	"dependencies": {
 		"@neondatabase/serverless": ">=1.0.0"

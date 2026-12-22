@@ -60,7 +60,7 @@ Set these on the EdgeOne project (Project settings → Environment variables):
 node edge/scripts/gen-migrations.mjs --check   # committed migrations match the .sql files
 npx tsc -p edge/tsconfig.json                  # types
 node edge/scripts/build.mjs --skip-web          # one self-contained function file
-node --test edge/test/                          # unit and route tests, no database needed
+node --test edge/test/*.test.mjs                # unit and route tests, no database needed
 ```
 
 ## Where the port stands
