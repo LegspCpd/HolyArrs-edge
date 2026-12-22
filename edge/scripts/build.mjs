@@ -29,6 +29,14 @@ if (skipWeb) {
 		console.error("build: app/frontend/dist/index.html is missing; the web build did not run");
 		process.exit(1);
 	}
+	// Said out loud, so the deployment log shows what is being uploaded.
+	const built = readdirSync("app/frontend/dist", { recursive: true }).length;
+	const chunks = existsSync("app/frontend/dist/_app/immutable") ? readdirSync("app/frontend/dist/_app/immutable", { recursive: true }).length : 0;
+	console.log(`build: app/frontend/dist holds ${built} entries (${chunks} under _app/immutable)`);
+	if (chunks === 0) {
+		console.error("build: _app/immutable is empty, so the pages would have no scripts");
+		process.exit(1);
+	}
 }
 
 const shared = { bundle: true, format: "esm", platform: "node", target: "node20", legalComments: "none", logLevel: "warning" };
