@@ -186,7 +186,7 @@ test("NZBGet asks for a grab to start, and a delete with files uses the command 
 		{
 			fetchImpl: fakeFetch((_path, _url, init) => {
 				log.push(JSON.parse(init.body));
-				return { result: true };
+				return { result: 42 };
 			}, []),
 		},
 	);

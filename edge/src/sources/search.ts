@@ -55,6 +55,21 @@ async function pace(host: string, gapMs: number, sleep: (ms: number) => Promise<
 	lastAsked.set(host, Date.now());
 }
 
+/** What {text} carries, as the card asks for it. */
+export function shapeQuery(card: Card, query: Query): Query {
+	const mode = card.search_text ?? "";
+	const text = (query.text ?? "").trim();
+	if (mode === "imdb") {
+		// The id goes in {imdb}; the words are only a fallback for a card without one.
+		return { ...query, text: query.imdb ? "" : text };
+	}
+	if (mode === "episode_number" && query.season && query.episode) {
+		return { ...query, text: `${text} ${String(query.episode).padStart(2, "0")}`.trim() };
+	}
+	if (mode === "title" && text) return { ...query, text };
+	return query;
+}
+
 export interface SearchOptions {
 	card: Card;
 	query: Query;
@@ -87,7 +102,11 @@ export async function searchCard(options: SearchOptions): Promise<SearchResult> 
 		throw err;
 	}
 	publicAddress(address);
-	const built = buildRequest(card, card.search, address, query);
+	// A card says what its {text} holds: the title, an episode number, or an IMDb id.
+	// With nothing to search for and a latest feed, the feed is what gets asked.
+	const shaped = shapeQuery(card, query);
+	const request = shaped.text || shaped.imdb ? card.search : (card.latest ?? card.search);
+	const built = buildRequest(card, request, address, shaped);
 	publicAddress(built.url);
 	await pace(new URL(address).host, card.pacing.gap_ms, sleep);
 	const controller = new AbortController();

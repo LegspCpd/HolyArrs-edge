@@ -69,5 +69,5 @@ test("the pages that need something this deployment has no meaning for answer pl
 	assert.deepEqual((await (await signed(app, "/api/v1/storage-groups")).json()).groups, []);
 	assert.equal((await (await signed(app, "/api/v1/my/trakt")).json()).linked, false);
 	assert.equal((await (await signed(app, "/api/v1/health/disks")).json()).disks.length, 0);
-	assert.equal((await signed(app, "/api/v1/settings/ui")).status, 401, "signing in is still needed");
+	assert.equal((await app(new Request("http://edge.test/api/v1/settings/ui"))).status, 401, "signing in is still needed");
 });

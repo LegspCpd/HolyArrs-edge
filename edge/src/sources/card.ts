@@ -157,16 +157,21 @@ function dropEmpty(query: string): string {
 	return kept.join("&");
 }
 
+/** The slots whose value is a number, so a name that happens to be digits stays a name. */
+const NUMERIC_SLOTS = new Set(["season", "episode", "page", "limit", "imdb_number", "tmdb", "tvdb"]);
+
 /** A bare `{slot}` in a JSON body keeps the value's own type: a list stays a list, a number a number. */
 function fillJson(value: unknown, values: Map<string, string[]>): unknown {
 	if (typeof value === "string") {
 		const only = /^\{([a-z_]+)\}$/.exec(value);
 		if (only?.[1]) {
-			const list = values.get(only[1]) ?? [];
+			const slot = only[1];
+			const list = values.get(slot) ?? [];
 			if (list.length === 0) return undefined;
+			if (slot === "categories" || slot === "category") return list;
 			if (list.length > 1) return list;
 			const single = list[0] as string;
-			return /^\d+$/.test(single) ? Number(single) : single;
+			return NUMERIC_SLOTS.has(slot) && /^\d+$/.test(single) ? Number(single) : single;
 		}
 		return value.replace(SLOT, (_whole, slot: string) => (values.get(slot) ?? []).join(","));
 	}

@@ -115,16 +115,19 @@ test("the cron tick clears expired sessions and records the run", async () => {
 	assert.ok(db.calls.some((entry) => entry.sql.includes("insert into jobs")));
 });
 
-test("a database that is down answers 503 and recovers", async () => {
+test("a database that is down answers 503 where rows are needed, and recovers", async () => {
 	let down = true;
 	const db = stubDb(() => {
 		if (down) throw new Error("connection refused");
 		return [];
 	});
 	const handler = createApp({ db, secret: "s" });
-	assert.equal((await call(handler, "/api/v1/plugins")).status, 503);
-	down = false;
+	// The add-on lists never touch a row, so they answer even with no database.
 	assert.equal((await call(handler, "/api/v1/plugins")).status, 200);
+	// A page that reads rows says so, then works once the database is back.
+	assert.equal((await call(handler, "/api/v1/auth/state")).status, 503);
+	down = false;
+	assert.equal((await call(handler, "/api/v1/auth/state")).status, 200);
 });
 
 test("the health the shell reads has the shape the page expects", async () => {
