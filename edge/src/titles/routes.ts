@@ -2,6 +2,7 @@ import type { Router } from "../router";
 import { fail, json, readJson, str } from "../http";
 import type { Db } from "../db";
 import { cardById, cards } from "../catalogs";
+import type { Card } from "../sources/card";
 import { grab } from "../grab";
 import { goodEveryday, type PickRulesBody } from "../mediafiles/rules";
 import { clientFor, DownloadError } from "../downloads/clients";
@@ -93,7 +94,9 @@ export function registerGrabRoutes(router: Router, db: Db, secret: string, guard
 			if (body["rules"] && typeof body["rules"] === "object") rules = body["rules"] as PickRulesBody;
 
 			const wanted = Array.isArray(body["card_ids"]) ? (body["card_ids"] as unknown[]).map((entry) => String(entry)) : null;
-			const picked = wanted ? wanted.map((id) => cardById(id)).filter((card) => Boolean(card)) : cards().filter((card) => card.kinds.includes(title.kind));
+			const picked: Card[] = wanted
+				? wanted.map((id) => cardById(id)).filter((card): card is Card => card !== null)
+				: cards().filter((card) => card.kinds.includes(title.kind));
 			if (picked.length === 0) return fail(400, "no site cards take that kind");
 
 			const client = clientFor({ ...downloader, password: open(downloader.password, secret) }, options);
