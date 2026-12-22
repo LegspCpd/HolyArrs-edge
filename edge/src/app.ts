@@ -303,7 +303,7 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		return json({
 			// No rows means "this deployment has none to show": the page draws its own
 			// empty state rather than a row of nothing.
-			rows: null,
+			rows: [],
 			owner: Boolean(row && (row.role === "owner" || row.role === "admin")),
 			kid: false,
 			arrived: [],
@@ -312,7 +312,11 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 			soon: [],
 			missing_count: 0,
 			ask_progress: {},
-			library: { movie: { titles, parts: titles, items: titles, on_disk: titles, missing: 0, downloading: 0, size: 0 } },
+			library: {
+				movie: { titles, parts: titles, items: titles, on_disk: titles, missing: 0, downloading: 0, size: 0 },
+				show: { titles: 0, parts: 0, items: 0, on_disk: 0, missing: 0, downloading: 0, size: 0 },
+				artist: { titles: 0, parts: 0, items: 0, on_disk: 0, missing: 0, downloading: 0, size: 0 },
+			},
 		});
 	});
 
