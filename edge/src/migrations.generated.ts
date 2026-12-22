@@ -22,4 +22,8 @@ export const MIGRATIONS: Migration[] = [
 		name: "0005_requests.sql",
 		sql: "create table if not exists asks (\n\tid bigserial primary key,\n\ttitle_id bigint references titles (id) on delete set null,\n\tkind text not null default 'movie',\n\tname text not null,\n\tyear int,\n\timdb text not null default '',\n\tstate text not null default 'asked',\n\tasked_by bigint references users (id) on delete set null,\n\tdecided_by bigint references users (id) on delete set null,\n\tnote text not null default '',\n\tcreated_at timestamptz not null default now(),\n\tdecided_at timestamptz\n);\n\ncreate index if not exists asks_state on asks (state, created_at desc);\ncreate index if not exists asks_asked_by on asks (asked_by, created_at desc);\n",
 	},
+	{
+		name: "0006_library_files.sql",
+		sql: "create table if not exists library_files (\n\tid bigserial primary key,\n\ttitle_id bigint references titles (id) on delete cascade,\n\tkind text not null default 'movie',\n\tpath text not null,\n\tsize_bytes bigint not null default 0,\n\tstep text not null default '',\n\tdownload_id bigint references downloads (id) on delete set null,\n\timported_at timestamptz not null default now(),\n\tmoved_from text not null default ''\n);\n\ncreate unique index if not exists library_files_path on library_files (path);\ncreate index if not exists library_files_title on library_files (title_id, imported_at desc);\n",
+	},
 ];

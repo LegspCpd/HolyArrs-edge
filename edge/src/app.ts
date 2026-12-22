@@ -9,6 +9,7 @@ import { clearCookie, cookieValue, fail, json, readJson, SESSION_COOKIE, setCook
 import { DEFAULT_MIN_PASSWORD_LENGTH, hashPassword, nameProblem, newSessionToken, passwordProblem, sessionSecret, verifyPassword } from "./auth";
 import { catalogCounters, languageCatalog, pluginCatalog, siteCards, themeCatalog, themeFile } from "./catalogs";
 import { registerDownloadRoutes } from "./downloads/routes";
+import { registerImportRoutes } from "./importer/routes";
 import { registerRequestRoutes } from "./requests/routes";
 import { registerGrabRoutes } from "./titles/routes";
 import { registerSourceRoutes } from "./sources/routes";
@@ -222,6 +223,8 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 	};
 	registerDownloadRoutes(router, options.db, options.secret, ownerOnly);
 	registerGrabRoutes(router, options.db, options.secret, ownerOnly);
+
+	if (options.storage) registerImportRoutes(router, options.db, options.storage, ownerOnly);
 
 	registerRequestRoutes(router, options.db, async (req) => {
 		const session = await sessionFrom(req);
