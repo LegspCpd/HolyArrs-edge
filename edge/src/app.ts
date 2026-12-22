@@ -296,7 +296,7 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 			soon: [],
 			missing_count: 0,
 			ask_progress: {},
-			library: { movie: { titles, parts: titles, on_disk: titles, missing: 0, downloading: 0, size: 0 } },
+			library: { movie: { titles, parts: titles, items: titles, on_disk: titles, missing: 0, downloading: 0, size: 0 } },
 		});
 	});
 

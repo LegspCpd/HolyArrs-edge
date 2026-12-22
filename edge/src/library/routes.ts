@@ -160,6 +160,15 @@ export function registerLibraryRoutes(router: Router, options: LibraryOptions): 
 		}),
 	);
 
+	// "owned" is a list, not a title id, so it is answered before :id can take it.
+	router.get(
+		"/api/v1/titles/owned",
+		route(async () => {
+			const rows = await options.db.query<{ id: number | string; tmdb: string }>("select id, tmdb from titles where folder <> ''");
+			return json({ titles: rows.map((row) => ({ id: Number(row.id), tmdb: row.tmdb })), owned: rows.length });
+		}),
+	);
+
 	router.get(
 		"/api/v1/titles/:id",
 		route(async (_req, params) => {

@@ -371,6 +371,14 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		}),
 	);
 
+	router.get("/api/v1/explore/genre-row", empty({ rows: [] }));
+	router.get("/api/v1/explore/new/services", empty({ services: [] }));
+	router.get("/api/v1/explore/strip", empty({ rows: [], items: [] }));
+	router.get("/api/v1/trailer/batch", empty({ trailers: [] }));
+	router.get("/api/v1/trailer/:kind/:id", empty({ url: "", key: "", site: "" }));
+	router.get("/api/v1/discover", empty({ rows: [], items: [] }));
+	router.get("/api/v1/settings/ip-check", empty({ ok: true, ip: "", behind_proxy: false }));
+
 	// Explore's first paint: rows of cards straight from the metadata server.
 	router.get(
 		"/api/v1/explore/head",
@@ -473,7 +481,7 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		"/api/v1/titles/lookup",
 		route(async (req) => {
 			const url = new URL(req.url);
-			const words = (url.searchParams.get("q") ?? url.searchParams.get("query") ?? "").trim();
+			const words = (url.searchParams.get("q") ?? url.searchParams.get("query") ?? url.searchParams.get("term") ?? "").trim();
 			if (!words) return json({ results: [] });
 			const sealed = await options.core.setting("metadata", "installation");
 			const client = new MetadataClient({ ...options.metadata, token: sealed ? open(sealed, options.secret) : "" });
@@ -495,8 +503,8 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 	router.get(
 		"/api/v1/metadata/:kind/:id",
 		route(async (_req, params) => {
-			const wanted = str(params["id"]);
-			const tmdbId = Number(wanted.replace(/^tmdb:/, ""));
+			const wanted = str(params["id"]).replace(/^tmdb:/, "");
+			const tmdbId = Number(wanted);
 			if (!Number.isInteger(tmdbId) || tmdbId <= 0) return fail(400, "that id is not one this deployment reads");
 			const sealed = await options.core.setting("metadata", "installation");
 			const client = new MetadataClient({ ...options.metadata, token: sealed ? open(sealed, options.secret) : "" });
