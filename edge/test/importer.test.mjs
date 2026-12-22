@@ -120,8 +120,12 @@ test("an import that finds no video says so instead of moving anything", async (
 	assert.equal(plan.skipped.length, 1);
 });
 
-test("the import routes need the owner and a store", async () => {
-	const app = createApp({ db: stubDb(), secret: "s" });
+test("the import routes need a store and the owner", async () => {
+	const bare = createApp({ db: stubDb(), secret: "s" });
+	assert.equal((await bare(new Request("http://edge.test/api/v1/library/files"))).status, 404, "no store, no routes");
+
+	const store = fakeStore([{ key: "downloads/X/film.mkv", size: 100 }]);
+	const app = createApp({ db: stubDb(), secret: "s", storage: store });
+	assert.equal((await app(new Request("http://edge.test/api/v1/library/files"))).status, 401);
 	assert.equal((await app(new Request("http://edge.test/api/v1/imports/plan", { method: "POST" }))).status, 401);
-	assert.equal((await app(new Request("http://edge.test/api/v1/library/files"))).status, 404, "no store, no routes");
 });
