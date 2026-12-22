@@ -56,7 +56,7 @@ test("steps read as words", () => {
 
 test("the rules refuse what they say they refuse", () => {
 	const body = goodEveryday();
-	const base = { title: "Film.2024.1080p.WEB-DL", step: "1080p_web", protocol: "torrent" as const, size: 2 * 1024 ** 3, runtime_minutes: 100, traits: ["hevc"], group: "GRP" };
+	const base = { title: "Film.2024.1080p.WEB-DL", step: "1080p_web", protocol: "torrent", size: 2 * 1024 ** 3, runtime_minutes: 100, traits: ["hevc"], group: "GRP" };
 	assert.equal(refuse(body, base).ok, true);
 
 	assert.match(refuse(body, { ...base, step: "2160p_remux" }).reason, /do not take/);
@@ -75,10 +75,10 @@ test("the rules refuse what they say they refuse", () => {
 
 test("a higher step beats points, and points settle the same step", () => {
 	const body = goodEveryday();
-	const small = { title: "a", step: "720p_web" as const, protocol: "torrent" as const, size: 2 * 1024 ** 3, runtime_minutes: 100, traits: ["hevc"], group: "G" };
-	const big = { ...small, step: "1080p_web" as const };
+	const small = { title: "a", step: "720p_web", protocol: "torrent", size: 2 * 1024 ** 3, runtime_minutes: 100, traits: ["hevc"], group: "G" };
+	const big = { ...small, step: "1080p_web" };
 	assert.ok(score(body, big) > score(body, small));
-	const plain = { ...small, traits: [] as string[] };
+	const plain = { ...small, traits: [] };
 	const hevc = { ...small, traits: ["hevc"] };
 	assert.ok(score(body, hevc) > score(body, plain));
 	assert.ok(score(body, { ...small, traits: ["upscaled"] }) < score(body, plain));
