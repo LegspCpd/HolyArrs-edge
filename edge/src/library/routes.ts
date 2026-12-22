@@ -160,6 +160,33 @@ export function registerLibraryRoutes(router: Router, options: LibraryOptions): 
 		}),
 	);
 
+	// "lookup" searches the metadata server; :id would otherwise take it as a title.
+	router.get(
+		"/api/v1/titles/lookup",
+		async (req) => {
+			const refused = await options.guard(req);
+			if (refused) return refused;
+			const url = new URL(req.url);
+			const words = (url.searchParams.get("q") ?? url.searchParams.get("query") ?? url.searchParams.get("term") ?? "").trim();
+			if (!words) return json({ results: [] });
+			const meta = await client();
+			const before = meta.installation;
+			const byId = /^tmdb:(\d+)$/.exec(words);
+			const hits = byId?.[1] ? [await meta.movie(Number(byId[1])).catch(() => null)].filter((hit) => hit !== null) : await meta.searchMovie(words, null);
+			await remember(meta, before);
+			return json({
+				results: hits.slice(0, 20).map((hit) => ({
+					id: hit.id,
+					source: "tmdb",
+					name: hit.title,
+					year: hit.year,
+					overview: hit.overview,
+					poster: hit.poster_path ? `${picture}/w342/${hit.poster_path.replace(/^\/+/, "")}` : "",
+				})),
+			});
+		},
+	);
+
 	// "owned" is a list, not a title id, so it is answered before :id can take it.
 	router.get(
 		"/api/v1/titles/owned",
