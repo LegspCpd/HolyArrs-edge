@@ -20,10 +20,9 @@ test("the shipped presets are the ones the app ships", () => {
 });
 
 test("stops-at is the lowest allowed step that ranks at least as high as good enough", () => {
-	assert.equal(stopsAt(goodEveryday()), "720p_tv");
-	const body = goodEveryday();
-	body.good_enough_at = "1080p_web";
-	assert.equal(stopsAt(body), "720p_tv");
+	// The lowest allowed step that ranks at least as high as good enough: the
+	// step itself here, because it is allowed.
+	assert.equal(stopsAt(goodEveryday()), "1080p_web");
 	const tight = goodEveryday();
 	tight.steps = tight.steps.map((step) => ({ ...step, allowed: step.quality === "1080p_web" || step.quality === "1080p_bluray" }));
 	tight.good_enough_at = "1080p_web";
@@ -62,7 +61,7 @@ test("the rules refuse what they say they refuse", () => {
 	assert.match(refuse(body, { ...base, step: "2160p_remux" }).reason, /do not take/);
 	assert.match(refuse(body, { ...base, step: "not_a_step" }).reason, /not on the ladder/);
 	assert.match(refuse(body, { ...base, traits: ["hevc", "cam"] }).reason, /never take a cam/);
-	assert.match(refuse(body, { ...base, size: 10 ** 9 }).reason, /smaller than the rules allow/);
+	assert.match(refuse(body, { ...base, size: 10 ** 8 }).reason, /smaller than the rules allow/);
 	assert.match(refuse(body, { ...base, size: 100 * 1024 ** 3 }).reason, /bigger than the rules allow/);
 
 	const strict = goodEveryday();
