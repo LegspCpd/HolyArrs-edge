@@ -21,7 +21,12 @@ async function toBytes(value: unknown): Promise<Uint8Array | null> {
 
 /** The SDK writes `ArrayBuffer`, `Blob`, `string` or a stream; a view is sent as its own bytes. */
 function toInput(value: ReadableStream<Uint8Array> | Uint8Array | ArrayBuffer): string | ArrayBuffer | Blob | ReadableStream {
-	if (ArrayBuffer.isView(value)) return (value as Uint8Array).buffer.slice((value as Uint8Array).byteOffset, (value as Uint8Array).byteOffset + (value as Uint8Array).byteLength);
+	if (ArrayBuffer.isView(value)) {
+		const view = value as Uint8Array;
+		const copy = new Uint8Array(view.byteLength);
+		copy.set(view);
+		return copy.buffer;
+	}
 	return value;
 }
 
@@ -59,10 +64,11 @@ export class BlobStorage implements Storage {
 		// `directories` makes the SDK group by the next slash, which is the same
 		// shape OpenList answers with: one level, folders marked as folders.
 		const answer = await this.store.list({ prefix: under, directories: true, paginate: true });
+		// Keep only this level: a deeper key belongs to the folder the SDK already
+		// reported for it. The test is on the store key, before the root is cut off.
 		const files = (answer.blobs ?? [])
+			.filter((blob) => !blob.key.slice(under.length).includes("/"))
 			.map((blob) => this.strip(blob.key))
-			.filter((key) => key.startsWith(under) || !under)
-			.filter((key) => !key.slice(under.length).includes("/"))
 			.map((key) => ({ key, name: key.split("/").pop() ?? "", size: 0, modified: "", dir: false }));
 		const folders = (answer.directories ?? [])
 			.map((dir) => this.strip(dir.replace(/\/+$/, "")))

@@ -137,12 +137,15 @@ export class OpenListStorage implements Storage {
 			return (await response.json().catch(() => ({}))) as OpenListReply<null>;
 		};
 		let reply = await write(await this.auth());
-		// A token OpenList no longer accepts: sign in again, but only when the body
-		// can be sent twice. A stream is already spent by the first attempt.
-		if (reply.code === 401 && typeof (body as ReadableStream<Uint8Array>).getReader !== "function") {
-			reply = await write(await this.auth(true));
+		if (reply.code === 401) {
+			// The token OpenList knows is gone. Signing in again helps the next
+			// attempt; a stream is spent by the first one, so ask for the bytes once
+			// more rather than failing silently, and never leave a stale token behind.
+			await this.auth(true);
+			if (typeof (body as ReadableStream<Uint8Array>).getReader !== "function") reply = await write(this.token ?? (await this.auth()));
+			else throw new StorageError("the store signed in again; send the file once more", 409);
 		}
-		if (reply.code !== 200) throw new StorageError(reply.message || "OpenList refused the upload", reply.code === 401 ? 401 : 502);
+		if (reply.code !== 200) throw new StorageError(reply.message || "OpenList refused the upload", reply.code === 401 ? 409 : 502);
 	}
 
 	async get(key: string, range?: string | null): Promise<Response> {
