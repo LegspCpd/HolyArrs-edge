@@ -10,4 +10,8 @@ export const MIGRATIONS: Migration[] = [
 		name: "0002_owner_unique.sql",
 		sql: "-- One owner row: two setup calls racing at a cold start elect one, and the\n-- other insert fails here instead of making a second owner. Its own file, so a\n-- database that already applied 0001 still gets the index.\ncreate unique index if not exists users_single_owner on users (role) where role = 'owner';\n",
 	},
+	{
+		name: "0003_downloaders.sql",
+		sql: "create table if not exists downloaders (\n\tid bigserial primary key,\n\tkind text not null,\n\tname text not null,\n\turl text not null,\n\tusername text not null default '',\n\tpassword text not null default '',\n\tcategory text not null default '',\n\tlast_test_at timestamptz,\n\tlast_test_version text not null default '',\n\tlast_test_error text not null default '',\n\tcreated_at timestamptz not null default now(),\n\tupdated_at timestamptz not null default now()\n);\n\ncreate unique index if not exists downloaders_name on downloaders (lower(name));\n\ncreate table if not exists downloads (\n\tid bigserial primary key,\n\tdownloader_id bigint not null references downloaders (id) on delete cascade,\n\tclient_id text not null default '',\n\ttitle text not null,\n\tlink text not null default '',\n\tcategory text not null default '',\n\tstate text not null default 'queued',\n\tsize_bytes bigint not null default 0,\n\tgrabbed_at timestamptz not null default now(),\n\tupdated_at timestamptz not null default now()\n);\n\ncreate index if not exists downloads_downloader on downloads (downloader_id, grabbed_at desc);\ncreate unique index if not exists downloads_client_id on downloads (downloader_id, client_id) where client_id <> '';\n",
+	},
 ];
