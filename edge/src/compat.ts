@@ -311,7 +311,7 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 	router.get("/api/v1/auth/media-link", empty({ linked: false }));
 	router.get("/api/v1/auth/plex/my-link", empty({ linked: false }));
 	router.get("/api/v1/library/watched-by-anyone", empty({ titles: [] }));
-	router.get("/api/v1/health/states", empty({ safe_mode: false, states: [] }));
+	router.get("/api/v1/health/states", empty({ safe_mode: false, states: [], checks: [], worst: "ok" }));
 	router.get("/api/v1/downloads/clients", empty({ clients: ["qbit", "transmission", "sabnzbd", "nzbget"] }));
 	router.get("/api/v1/settings/downloaders", empty({ settings: {} }));
 	router.get("/api/v1/schedules", route(async () => {
@@ -371,6 +371,7 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		}),
 	);
 
+	router.get("/api/v1/explore/new", empty({ items: [], rows: [], more: false, total: 0, page: 0 }));
 	router.get("/api/v1/explore/genre-row", empty({ rows: [] }));
 	router.get("/api/v1/explore/new/services", empty({ services: [] }));
 	router.get("/api/v1/explore/strip", empty({ rows: [], items: [] }));
@@ -452,6 +453,8 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		),
 	);
 
+	router.get("/api/v1/health/disks", empty({ disks: [] }));
+
 	router.get(
 		"/api/v1/health/checks",
 		route(async () => {
@@ -485,6 +488,16 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 			if (!words) return json({ results: [] });
 			const sealed = await options.core.setting("metadata", "installation");
 			const client = new MetadataClient({ ...options.metadata, token: sealed ? open(sealed, options.secret) : "" });
+			// "tmdb:1234" is a title the page already knows: answer it by id.
+			const byId = /^tmdb:(\d+)$/.exec(words);
+			if (byId?.[1]) {
+				try {
+					const one = await client.movie(Number(byId[1]));
+					return json({ results: [{ id: one.id, source: "tmdb", name: one.title, year: one.year, overview: one.overview, poster: one.poster_path ? `/api/v1/artwork/tmdb/w342/${one.poster_path.replace(/^\/+/, "")}` : "" }] });
+				} catch {
+					return json({ results: [] });
+				}
+			}
 			const year = Number(url.searchParams.get("year") ?? "");
 			const hits = await client.searchMovie(words, Number.isFinite(year) && year > 0 ? year : null);
 			return json({
