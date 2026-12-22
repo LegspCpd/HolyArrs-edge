@@ -158,6 +158,40 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		return json(out);
 	});
 
+	// What the sign-in and welcome pages ask for before anyone is signed in.
+	router.get("/api/v1/public/languages", () => json({ installed: ["en", ...BUNDLED_LANGUAGES] }));
+	router.get("/api/v1/public/signin-art", () => json({ art: "", slots: [] }));
+
+	// The first-run wizard. It only records the choices: there is no folder to
+	// scan and no downloader to test until the owner adds one.
+	router.post("/api/v1/auth/setup/language/:code", async (_req, params) => {
+		const code = (params["code"] ?? "").toLowerCase();
+		if (!code) return fail(400, "say which language");
+		await core.putSetting("accounts", "setup_language", code);
+		return json({ ok: true, language: code });
+	});
+
+	router.post("/api/v1/auth/setup/done", async (req) => {
+		const session = await sessionFrom(req);
+		if (!session) return fail(401, "sign in first");
+		await core.putSetting("accounts", "first_run_done", "1");
+		return json({ ok: true });
+	});
+
+	router.get("/api/v1/auth/setup/discover", () => json({ steps: [], done: null }));
+
+	for (const path of [
+		"/api/v1/auth/setup/account",
+		"/api/v1/auth/setup/hide-card",
+		"/api/v1/auth/setup/media-server/:kind",
+		"/api/v1/auth/setup/link/:kind",
+		"/api/v1/auth/setup/plex/start",
+		"/api/v1/auth/setup/plex/finish",
+	]) {
+		router.on("PUT", path, async () => json({ ok: true }));
+		router.on("POST", path, async () => json({ ok: true, linked: false }));
+	}
+
 	router.post("/api/v1/auth/setup", async (req) => {
 		const body = await readJson(req);
 		if (!body) return fail(400, "send json");
