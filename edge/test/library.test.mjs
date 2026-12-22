@@ -137,7 +137,10 @@ test("a scan reads the drive, matches each title and keeps the poster", async ()
 		if (path === "/metadata/v1/tmdb/search/movie")
 			return new Response(JSON.stringify({ results: [{ id: 535167, title: "流浪地球", original_title: "流浪地球", release_date: "2019-02-05", poster_path: "/p.jpg", backdrop_path: "/b.jpg", overview: "近未来…", vote_average: 7.1 }] }), { status: 200 });
 		if (path === "/metadata/v1/tmdb/movie/535167")
-			return new Response(JSON.stringify({ id: 535167, title: "流浪地球", release_date: "2019-02-05", genres: [{ name: "科幻" }], runtime: 125, vote_average: 7.1, vote_count: 1200 }), { status: 200 });
+			return new Response(
+				JSON.stringify({ id: 535167, title: "流浪地球", release_date: "2019-02-05", poster_path: "/p.jpg", backdrop_path: "/b.jpg", overview: "近未来…", original_language: "zh", genres: [{ name: "科幻" }], runtime: 125, vote_average: 7.1, vote_count: 1200 }),
+				{ status: 200 },
+			);
 		return new Response("no", { status: 404 });
 	};
 
