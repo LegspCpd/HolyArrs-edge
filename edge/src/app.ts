@@ -279,6 +279,9 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 			writes: 0,
 			sources: [],
 			downloaders: [],
+			checks: [],
+			parts: [],
+			today: { grabbed: 0, imported: 0, failed: 0 },
 			live_clients: 0,
 		});
 	});
