@@ -32,8 +32,8 @@ Every module of the original Go app, what it does, and what it becomes here. Sta
 | `importer` | unpack, tag, match, place a finished file | `edge/src/importer`: a dry-run plan (the biggest video becomes the release, the subtitles beside it come along, samples and junk stay), then a move inside the store and a `library_files` row. Naming follows the app's shape (`Name (Year)/Name (Year) [Step].ext`, `Show/Season 02/Show - S02E03 - Title.ext`). Unpacking archives is still to come | partly, decision taken: OpenList is the library |
 | `library` | library folders, adopting, renaming on disk | folders become OpenList paths under the store root; adopting a folder is `list` plus `stat` | **rework**, decision taken: OpenList is the library |
 | `subtitles` | subtitle languages, sites, matching, saving | searching is **straight**; saving writes the subtitle into the OpenList bucket next to its file | **straight** on top of the store |
-| `mediaservers` | tell Plex/Jellyfin/Emby to look again | HTTP | **straight** |
-| `alerts` | Discord/Telegram/Pushover/webhooks | HTTP | **straight** |
+| `mediaservers` | tell Plex/Jellyfin/Emby to look again | `edge/src/mediaservers`: identity test, Plex section list, and a refresh (a section by key, or every library); the token is sealed at rest and never leaves the server | done (client and routes) |
+| `alerts` | Discord/Telegram/Pushover/webhooks | `edge/src/alerts`: the four channels, one message to every channel that is on (or to named ones), per-channel results and the last error kept | done (channels and routes) |
 | `metadata` | the metadata server client, ratings, trailers | HTTP | **straight** |
 | `discover` | Explore, Popular, Search, People, Calendar, title pages | reads the database through the modules above; heavy read caching moves to Blob | **straight** |
 | `suggest` | picking and ordering rows and shelves | pure functions over SQL | **straight** |

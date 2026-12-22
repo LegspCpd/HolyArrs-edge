@@ -26,4 +26,8 @@ export const MIGRATIONS: Migration[] = [
 		name: "0006_library_files.sql",
 		sql: "create table if not exists library_files (\n\tid bigserial primary key,\n\ttitle_id bigint references titles (id) on delete cascade,\n\tkind text not null default 'movie',\n\tpath text not null,\n\tsize_bytes bigint not null default 0,\n\tstep text not null default '',\n\tdownload_id bigint references downloads (id) on delete set null,\n\timported_at timestamptz not null default now(),\n\tmoved_from text not null default ''\n);\n\ncreate unique index if not exists library_files_path on library_files (path);\ncreate index if not exists library_files_title on library_files (title_id, imported_at desc);\n",
 	},
+	{
+		name: "0007_notify.sql",
+		sql: "create table if not exists media_servers (\n\tid bigserial primary key,\n\tkind text not null,\n\tname text not null,\n\turl text not null,\n\ttoken text not null default '',\n\tsections text not null default '',\n\tlast_test_at timestamptz,\n\tlast_test_version text not null default '',\n\tlast_test_error text not null default '',\n\tcreated_at timestamptz not null default now()\n);\n\ncreate unique index if not exists media_servers_name on media_servers (lower(name));\n\ncreate table if not exists alert_channels (\n\tid bigserial primary key,\n\tkind text not null,\n\tname text not null,\n\turl text not null default '',\n\ttoken text not null default '',\n\ttarget text not null default '',\n\tenabled boolean not null default true,\n\tlast_sent_at timestamptz,\n\tlast_error text not null default '',\n\tcreated_at timestamptz not null default now()\n);\n\ncreate unique index if not exists alert_channels_name on alert_channels (lower(name));\n",
+	},
 ];
