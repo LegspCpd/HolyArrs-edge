@@ -43,17 +43,20 @@ export function registerImportRoutes(router: Router, db: Db, storage: Storage, g
 		return handler(req);
 	};
 
-	const target = async (body: Record<string, unknown> | null) => {
+	type Target = { ok: true; folder: string; title: { id: number; name: string; year: number | null; kind: string }; naming: NamingInput } | { ok: false; response: Response };
+
+	const target = async (body: Record<string, unknown> | null): Promise<Target> => {
 		const titleId = typeof body?.["title_id"] === "number" ? body["title_id"] : 0;
 		const title = titleId ? await titles.byId(titleId) : null;
 		const folder = str(body?.["folder"]).replace(/^\/+|\/+$/g, "");
-		if (!folder) return { error: fail(400, "say which folder the download is in") };
+		if (!folder) return { ok: false, response: fail(400, "say which folder the download is in") };
 		const base = title ?? { id: 0, name: str(body?.["name"]).trim(), year: typeof body?.["year"] === "number" ? (body["year"] as number) : null, kind: str(body?.["kind"]).toLowerCase() || "movie" };
-		if (!base.name) return { error: fail(400, "say what the release is called") };
-		if (!knownKind(base.kind)) return { error: fail(400, "kind is movie, tv or music") };
-		const naming = namingOf(body, base);
-		if (!naming) return { error: fail(400, "that naming is not one this app writes") };
-		return { folder, title: base, naming };
+		const picked = { id: base.id ?? 0, name: base.name, year: base.year ?? null, kind: base.kind };
+		if (!base.name) return { ok: false, response: fail(400, "say what the release is called") };
+		if (!knownKind(base.kind)) return { ok: false, response: fail(400, "kind is movie, tv or music") };
+		const naming = namingOf(body, picked);
+		if (!naming) return { ok: false, response: fail(400, "that naming is not one this app writes") };
+		return { ok: true, folder, title: picked, naming };
 	};
 
 	router.post(
@@ -61,7 +64,7 @@ export function registerImportRoutes(router: Router, db: Db, storage: Storage, g
 		route(async (req) => {
 			const body = await readJson(req);
 			const got = await target(body);
-			if ("error" in got) return got.error;
+			if (!got.ok) return got.response;
 			const plan = await planImport({ storage, folder: got.folder, naming: got.naming, libraryRoot: str(body?.["library_root"]) || undefined });
 			return json({ folder: got.folder, plan });
 		}),
@@ -72,7 +75,7 @@ export function registerImportRoutes(router: Router, db: Db, storage: Storage, g
 		route(async (req) => {
 			const body = await readJson(req);
 			const got = await target(body);
-			if ("error" in got) return got.error;
+			if (!got.ok) return got.response;
 			const plan = await planImport({ storage, folder: got.folder, naming: got.naming, libraryRoot: str(body?.["library_root"]) || undefined });
 			if (plan.steps.length === 0) return fail(409, "there is no release in that folder to bring into the library");
 			const done = await applyImport(storage, plan);
