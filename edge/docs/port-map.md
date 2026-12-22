@@ -69,3 +69,23 @@ What that leaves for a Downloader on the owner's machine is the gap between "fin
 6. `jobs`: the tick, then the companion cron. — **rework**
 7. The two blocked areas, once the companion/OpenList decision is made.
 8. Built-in replacements for the official plugins worth keeping (language packs, music checks, whisper subtitles as an HTTP call), so "plugins work" stays true on the edge.
+
+## The metadata service, as it answers today
+
+Probed from this machine while planning the browse side:
+
+| Address | Answer |
+|---|---|
+| `GET https://api.holyarrs.com/metadata/v1/readyz` | `200 {"ok":true}` — reachable, needs no token |
+| `GET https://api.holyarrs.com/metadata/v1/tmdb…` | `401` — the client registers an installation first (`POST /metadata/v1/installations`) and every later call carries what that gave back |
+| `GET https://api.holyarrs.com/metadata/v1/img/…` | `400 invalid_query` without the right query parameters |
+
+So browsing on the edge is not just HTTP: each deployment needs its own
+installation, and every poster, title detail, row and trailer call goes through
+it. Two shapes are possible and the owner should pick one before that module is
+written:
+
+- **register an installation per deployment**, exactly as the server build does, so the edge app shows the same catalogue;
+- **point at the owner's own metadata source** through settings, so no install is bound to the deployment.
+
+Until then, `metadata`, `discover` and `suggest` stay unported, and the app shows what it already knows from `library_files` and `titles`.
