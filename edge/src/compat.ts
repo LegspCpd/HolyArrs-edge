@@ -325,19 +325,14 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		const body = new ReadableStream({
 			start(controller) {
 				const send = (text: string) => controller.enqueue(new TextEncoder().encode(text));
-				send("event: hello
-data: {}
-
-");
+				send("event: hello\ndata: {}\n\n");
 				const beat = () => {
 					if (Date.now() - started > 20000) {
 						clearInterval(timer);
 						controller.close();
 						return;
 					}
-					send(": beat
-
-");
+					send(": beat\n\n");
 				};
 				const timer = setInterval(beat, 15000);
 				beat();

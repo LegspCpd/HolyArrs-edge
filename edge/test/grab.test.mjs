@@ -85,8 +85,7 @@ test("the grab route needs a signed-in owner", async () => {
 		}),
 	);
 	assert.equal(response.status, 401);
-	// The title list belongs to the library, which needs a store: without one only
-	// the POST that saves a title is left, so a read of that path is not allowed.
+	// The title list belongs to the library and needs a session, store or no store.
 	const titles = await app(new Request("http://edge.test/api/v1/titles"));
-	assert.equal(titles.status, 405);
+	assert.equal(titles.status, 401);
 });

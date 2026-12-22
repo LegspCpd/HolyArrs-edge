@@ -84,7 +84,7 @@ function userView(row: UserRow) {
 		custom_css: false,
 		owner,
 	};
-}}
+}
 
 /**
  * The whole edge API. One function, one router: the official web app talks to
