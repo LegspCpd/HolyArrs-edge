@@ -20,6 +20,7 @@ import { registerLibraryRoutes } from "./library/routes";
 import { registerMediaServerRoutes } from "./mediaservers/routes";
 import { registerDiscoverRoutes } from "./discover/routes";
 import { registerMusicRoutes } from "./music/routes";
+import { registerArrApiRoutes } from "./arrapi/routes";
 import { registerBackupRoutes } from "./backups/routes";
 import { registerMigrateRoutes } from "./migrate/routes";
 import { registerPickRuleRoutes } from "./mediafiles/pick_rule_routes";
@@ -44,6 +45,8 @@ export interface AppOptions {
 	storage?: Storage;
 	/** Only for tests: the fetch the metadata server is read with. */
 	fetchImpl?: typeof fetch;
+	/** The key Sonarr- and Radarr-style clients send as X-Api-Key. */
+	arrApiKey?: string;
 }
 
 export interface Session {
@@ -532,6 +535,7 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		remember: (issued: string) => core.putSetting("metadata", "installation", seal(issued, options.secret)),
 		guard: anyUser,
 	});
+	registerArrApiRoutes(router, options.db, { ...(options.arrApiKey ? { apiKey: options.arrApiKey } : {}) });
 	registerMigrateRoutes(router, options.db, anyUser);
 	if (options.storage) registerBackupRoutes(router, options.db, options.storage, ownerOnly);
 	registerPickRuleRoutes(router, options.db, ownerOnly);

@@ -39,6 +39,7 @@ export function onRequest(context: EventContext): Promise<Response> {
 			secret,
 			version: env["APP_VERSION"],
 			secureCookies: env["INSECURE_COOKIES"] !== "1",
+			...(env["HOLYARRS_ARR_API_KEY"] ? { arrApiKey: env["HOLYARRS_ARR_API_KEY"] } : {}),
 			storage: storage ?? undefined,
 		});
 	})();

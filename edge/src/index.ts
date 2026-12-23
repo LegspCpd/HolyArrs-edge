@@ -1,6 +1,7 @@
 export * from "./alerts/channels";
 export * from "./alerts/routes";
 export * from "./app";
+export * from "./arrapi/routes";
 export * from "./auth";
 export * from "./catalogs";
 export * from "./compat";
