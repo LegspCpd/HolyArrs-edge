@@ -10,6 +10,7 @@ import { DEFAULT_MIN_PASSWORD_LENGTH, hashPassword, nameProblem, newSessionToken
 import { catalogCounters, languageCatalog, pluginCatalog, siteCards, themeCatalog, themeFile } from "./catalogs";
 import { BUNDLED_LANGUAGES, isBundled, packPath } from "./languages";
 import { registerCompatRoutes } from "./compat";
+import { registerDownloadActionRoutes } from "./downloads/actions_routes";
 import { registerDownloadRoutes } from "./downloads/routes";
 import { clientFor } from "./downloads/clients";
 import { syncRows } from "./downloads/sync";
@@ -461,6 +462,7 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		return row && (row.role === "owner" || row.role === "admin") ? null : fail(403, "only the owner may do that");
 	};
 	registerDownloadRoutes(router, options.db, options.secret, ownerOnly);
+	registerDownloadActionRoutes(router, { db: options.db, secret: options.secret, guard: ownerOnly, ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) });
 	registerGrabRoutes(router, options.db, options.secret, ownerOnly);
 
 	if (options.storage) registerImportRoutes(router, options.db, options.storage, ownerOnly);
