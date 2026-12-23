@@ -7,6 +7,7 @@ export * from "./compat";
 export * from "./db";
 export * from "./downloads/clients";
 export * from "./downloads/routes";
+export * from "./downloads/sync";
 export * from "./discover/routes";
 export * from "./grab";
 export * from "./http";

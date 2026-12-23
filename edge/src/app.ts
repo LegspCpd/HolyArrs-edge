@@ -11,6 +11,9 @@ import { catalogCounters, languageCatalog, pluginCatalog, siteCards, themeCatalo
 import { BUNDLED_LANGUAGES, isBundled, packPath } from "./languages";
 import { registerCompatRoutes } from "./compat";
 import { registerDownloadRoutes } from "./downloads/routes";
+import { clientFor } from "./downloads/clients";
+import { syncRows } from "./downloads/sync";
+import { DownloadersStore } from "./stores/downloaders";
 import { registerAlertRoutes } from "./alerts/routes";
 import { registerImportRoutes } from "./importer/routes";
 import { registerLibraryRoutes } from "./library/routes";
@@ -475,11 +478,43 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 
 	// --- the tick a scheduled task drives ----------------------------------
 
+	/** Reads every downloader once, so the rows follow what the clients say. */
+	const syncEveryDownloader = async (): Promise<{ matched: number; changed: number; unreachable: string[] }> => {
+		const store = new DownloadersStore(options.db);
+		const list = await store.list();
+		let matched = 0;
+		let changed = 0;
+		const unreachable: string[] = [];
+		for (const one of list) {
+			const record = await store.record(one.id);
+			if (!record) continue;
+			try {
+				const items = await clientFor({ ...record, password: open(record.password, options.secret) }).list();
+				const done = await syncRows(options.db, one.id, items);
+				matched += done.matched;
+				changed += done.changed;
+			} catch {
+				unreachable.push(one.name);
+			}
+		}
+		return { matched, changed, unreachable };
+	};
+
 	router.post("/api/cron/tick", async () => {
 		const started = clock().toISOString();
 		await accounts.deleteExpiredSessions();
+		const synced = await syncEveryDownloader().catch(() => ({ matched: 0, changed: 0, unreachable: [] as string[] }));
 		await core.heartbeat("tick");
-		return json({ ok: true, started });
+		return json({ ok: true, started, synced });
+	});
+
+	// The Downloads page asks for this when it opens, so the rows are never far behind.
+	router.post("/api/v1/downloads/sync", async (req) => {
+		const session = await sessionFrom(req);
+		if (!session) return fail(401, "sign in first");
+		const row = await accounts.userById(session.userId);
+		if (!row || (row.role !== "owner" && row.role !== "admin")) return fail(403, "only the owner may sync downloaders");
+		return json({ ok: true, ...(await syncEveryDownloader()) });
 	});
 
 	// --- everything else the pages ask for --------------------------------

@@ -198,3 +198,23 @@ test("NZBGet asks for a grab to start, and a delete with files uses the command 
 	await client.remove("9", false);
 	assert.equal(log[2].params[0], "GroupDelete");
 });
+
+test("a row follows what its client says, by id and by name", async () => {
+	const { syncRows, sameName } = await import("../dist/lib.mjs");
+	const updates = [];
+	const db = stubDb((sql, params) => {
+		if (sql.includes("from downloads where downloader_id")) return [{ id: 1, client_id: "", title: "Arrival.2016.1080p.BluRay-GRP", state: "grabbed" }];
+		if (sql.startsWith("update downloads")) {
+			updates.push(params);
+			return [];
+		}
+		return [];
+	});
+	const done = await syncRows(db, 7, [{ id: "abc", name: "Arrival 2016 1080p BluRay-GRP", size: 100, left: 0, progress: 1, state: "uploading", eta: "", category: "", kind: "qbit" }]);
+	assert.equal(done.matched, 1);
+	assert.equal(done.changed, 1);
+	assert.equal(updates[0][1], "abc", "the client's id was kept");
+	assert.equal(updates[0][2], "done", "a seeding torrent is done");
+	assert.equal(sameName("Arrival.2016.1080p", "Arrival 2016 1080p"), true);
+	assert.equal(sameName("Dune", "Arrival"), false);
+});
