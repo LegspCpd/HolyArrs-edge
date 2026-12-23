@@ -215,8 +215,8 @@ export function registerPlaybackRoutes(router: Router, options: PlaybackRouteOpt
 					const source = await plexSource(doFetch, server, kind, title, options.secret);
 					if (source) sources.push(source);
 				} else if (server.kind === "jellyfin" || server.kind === "emby") {
-					const name = server.kind === "jellyfin" ? "Jellyfin" : "Emby";
-					sources.push({ server_id: Number(server.id), server: server.name, kind: server.kind, url: "", note: `this deployment cannot build a ${name} playback link` });
+					const name = server.kind === "jellyfin" ? "a Jellyfin" : "an Emby";
+					sources.push({ server_id: Number(server.id), server: server.name, kind: server.kind, url: "", note: `this deployment cannot build ${name} playback link` });
 				}
 			}
 			return sources.length > 0 ? json({ sources }) : json({ sources: [], reason: "the title is not in any media server's library" });

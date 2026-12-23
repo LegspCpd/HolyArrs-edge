@@ -19,6 +19,7 @@ import { registerAlertRoutes } from "./alerts/routes";
 import { registerImportRoutes } from "./importer/routes";
 import { registerLibraryDerivedRoutes } from "./library/derived";
 import { registerLibraryRoutes } from "./library/routes";
+import { registerPlaybackRoutes } from "./mediaservers/playback";
 import { registerMediaServerRoutes } from "./mediaservers/routes";
 import { registerDiscoverRoutes } from "./discover/routes";
 import { registerMusicRoutes } from "./music/routes";
@@ -469,6 +470,7 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 
 	if (options.storage) registerImportRoutes(router, options.db, options.storage, ownerOnly);
 	registerMediaServerRoutes(router, options.db, options.secret, ownerOnly);
+	registerPlaybackRoutes(router, { db: options.db, secret: options.secret, guard: ownerOnly, ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) });
 	if (options.storage) registerSubtitleRoutes(router, options.db, options.storage, ownerOnly);
 	// The library's pages read the rows whatever the store is doing; only the
 	// scan and the import need one, and they say so plainly when there is none.
