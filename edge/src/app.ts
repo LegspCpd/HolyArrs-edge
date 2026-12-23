@@ -25,6 +25,7 @@ import { registerBackupRoutes } from "./backups/routes";
 import { registerMigrateRoutes } from "./migrate/routes";
 import { registerPickRuleRoutes } from "./mediafiles/pick_rule_routes";
 import { registerPluginRoutes } from "./plugins/routes";
+import { registerPluginHookRoutes } from "./plugins/hooks";
 import { registerRequestRoutes } from "./requests/routes";
 import { registerGrabRoutes } from "./titles/routes";
 import { registerSourceRoutes } from "./sources/routes";
@@ -540,6 +541,7 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 	if (options.storage) registerBackupRoutes(router, options.db, options.storage, ownerOnly);
 	registerPickRuleRoutes(router, options.db, ownerOnly);
 	registerPluginRoutes(router, options.db, ownerOnly);
+	registerPluginHookRoutes(router, options.db, ownerOnly);
 	registerMusicRoutes(router, options.db, anyUser, { metadata: { fetchImpl: options.fetchImpl } });
 	registerCompatRoutes(router, { db: options.db, core, secret: options.secret, guard: anyUser, metadata: { fetchImpl: options.fetchImpl } });
 

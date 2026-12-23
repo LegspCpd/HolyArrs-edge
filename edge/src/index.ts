@@ -31,6 +31,8 @@ export * from "./importer/routes";
 export * from "./migrate/routes";
 export * from "./backups/routes";
 export * from "./music/routes";
+export * from "./plugins/hooks";
+export * from "./stores/plugin_hooks";
 export * from "./plugins/routes";
 export * from "./stores/plugins";
 export * from "./router";

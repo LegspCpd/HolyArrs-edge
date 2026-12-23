@@ -42,8 +42,8 @@ export function registerPluginHookRoutes(router: Router, db: Db, ownerGuard: Hoo
 		if ("problem" in asked) return fail(400, asked.problem);
 		const made: Array<{ hook: string; token: string; created_at: string }> = [];
 		for (const hook of asked.hooks) made.push({ hook, ...(await store.issue(id, hook)) });
-		const first = made[0] as { hook: string; token: string; created_at: string };
-		if (made.length === 1) return json({ plugin_id: id, ...first });
+		const first = made[0];
+		if (made.length === 1 && first) return json({ plugin_id: id, ...first });
 		return json({ plugin_id: id, tokens: made });
 	});
 
