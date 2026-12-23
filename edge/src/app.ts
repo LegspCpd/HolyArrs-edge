@@ -23,6 +23,8 @@ import { registerMusicRoutes } from "./music/routes";
 import { registerArrApiRoutes } from "./arrapi/routes";
 import { registerCollectionRoutes } from "./collections/routes";
 import { registerShowRoutes } from "./shows/routes";
+import { registerActivityRoutes } from "./activity/routes";
+import { registerAdminRoutes } from "./accounts/admin_routes";
 import { registerAdoptRoutes } from "./library/adopt_routes";
 import { registerHealthRoutes } from "./health/routes";
 import { registerBackupRoutes } from "./backups/routes";
@@ -557,6 +559,14 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 	registerPickRuleRoutes(router, options.db, ownerOnly);
 	registerPluginRoutes(router, options.db, ownerOnly);
 	registerPluginHookRoutes(router, options.db, ownerOnly);
+	registerAdminRoutes(router, options.db, async (req) => {
+		const refused = await ownerOnly(req);
+		if (refused) return refused;
+		const session = await sessionFrom(req);
+		const row = session ? await accounts.userById(session.userId) : null;
+		return session && row ? { userId: session.userId, role: row.role, sessionId: session.sessionId } : fail(401, "sign in first");
+	});
+	registerActivityRoutes(router, options.db, { ownerGuard: ownerOnly, userGuard: anyUser });
 	registerCollectionRoutes(router, options.db, ownerOnly);
 	if (options.storage) registerAdoptRoutes(router, { db: options.db, storage: options.storage, guard: ownerOnly });
 	registerShowRoutes(router, options.db, {

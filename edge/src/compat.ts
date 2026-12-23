@@ -276,7 +276,6 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 	router.get("/api/v1/outside-lists", empty({ lists: [] }));
 	router.get("/api/v1/watch-services", empty({ services: [], region: "CN" }));
 	router.get("/api/v1/media-servers/playback-sources", empty({ sources: [] }));
-	router.get("/api/v1/auth/sessions", empty({ sessions: [] }));
 	router.get("/api/v1/auth/app-tokens", empty({ tokens: [] }));
 	router.get("/api/v1/auth/sso/links", empty({ links: [] }));
 	router.get("/api/v1/auth/media-link", empty({ linked: false }));
