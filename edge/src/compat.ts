@@ -289,7 +289,6 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 	router.get("/api/v1/auth/media-link", empty({ linked: false }));
 	router.get("/api/v1/auth/plex/my-link", empty({ linked: false }));
 	router.get("/api/v1/library/watched-by-anyone", empty({ titles: [] }));
-	router.get("/api/v1/health/states", empty({ safe_mode: false, states: [], checks: [], worst: "ok" }));
 	router.get("/api/v1/downloads/clients", empty({ clients: ["qbit", "transmission", "sabnzbd", "nzbget"] }));
 	router.get("/api/v1/settings/downloaders", empty({ settings: {} }));
 	router.get("/api/v1/schedules", route(async () => {
@@ -452,8 +451,6 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 			}),
 		),
 	);
-
-	router.get("/api/v1/health/disks", empty({ disks: [] }));
 
 	router.get(
 		"/api/v1/health/checks",

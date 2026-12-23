@@ -11,6 +11,8 @@ export * from "./downloads/routes";
 export * from "./downloads/sync";
 export * from "./discover/routes";
 export * from "./grab";
+export * from "./health/checks";
+export * from "./health/routes";
 export * from "./http";
 export * from "./languages";
 export * from "./library/routes";
