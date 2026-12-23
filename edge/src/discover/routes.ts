@@ -83,8 +83,7 @@ export function registerDiscoverRoutes(router: Router, options: DiscoverOptions)
 			const section = new URL(req.url).searchParams.get("section") ?? "";
 			if (!(KNOWN_SECTIONS as readonly string[]).includes(section)) return fail(400, "section is not a Browse section");
 			// Only the sections TMDB's own filters reach are filled; the rest answer with no tiles.
-			const served = SECTIONS.find((one) => one.id === section);
-			if (!served) return json({ type: sw, section, tiles: [] });
+			if (!SECTIONS.some((one) => one.id === section)) return json({ type: sw, section, tiles: [] });
 			const tiles = await categoryTiles(await tmdb(), sw, section);
 			return json({ type: sw, section, tiles });
 		}),
@@ -173,6 +172,7 @@ export function registerDiscoverRoutes(router: Router, options: DiscoverOptions)
 		}),
 	);
 
+	// Nothing is kept to read back: a fresh deployment has counted nothing yet.
 	router.get("/api/v1/explore/counts", () => json({ ok: true }));
 
 	router.post(

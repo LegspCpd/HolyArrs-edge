@@ -15,6 +15,7 @@ import { registerAlertRoutes } from "./alerts/routes";
 import { registerImportRoutes } from "./importer/routes";
 import { registerLibraryRoutes } from "./library/routes";
 import { registerMediaServerRoutes } from "./mediaservers/routes";
+import { registerDiscoverRoutes } from "./discover/routes";
 import { registerMusicRoutes } from "./music/routes";
 import { registerPluginRoutes } from "./plugins/routes";
 import { registerRequestRoutes } from "./requests/routes";
@@ -22,6 +23,7 @@ import { registerGrabRoutes } from "./titles/routes";
 import { registerSourceRoutes } from "./sources/routes";
 import { registerStorageRoutes } from "./storage/routes";
 import { registerSubtitleRoutes } from "./subtitles/routes";
+import { open, seal } from "./secrets";
 import type { Storage } from "./storage/types";
 
 export interface AppOptions {
@@ -483,6 +485,15 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		const session = await sessionFrom(req);
 		return session ? null : fail(401, "sign in first");
 	};
+	registerDiscoverRoutes(router, {
+		metadata: { fetchImpl: options.fetchImpl },
+		token: async () => {
+			const sealed = await core.setting("metadata", "installation");
+			return sealed ? open(sealed, options.secret) : "";
+		},
+		remember: (issued: string) => core.putSetting("metadata", "installation", seal(issued, options.secret)),
+		guard: anyUser,
+	});
 	registerPluginRoutes(router, options.db, ownerOnly);
 	registerMusicRoutes(router, options.db, anyUser, { metadata: { fetchImpl: options.fetchImpl } });
 	registerCompatRoutes(router, { db: options.db, core, secret: options.secret, guard: anyUser, metadata: { fetchImpl: options.fetchImpl } });

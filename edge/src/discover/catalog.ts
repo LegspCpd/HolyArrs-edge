@@ -546,18 +546,8 @@ export async function genreRows(tmdb: Tmdb, targets: GenreTarget[], page = 1): P
 		const cards = (rows: TmdbRow[]): ProviderCard[] => rows.map((row) => cardOf(row, target.kind, names));
 		return { kind: target.kind, trending: interleave([cards(popular), cards(trending)]), best: cards(best), classics: cards(classics) };
 	});
-	const merged = (pick: (one: (typeof reads)[number]) => ProviderCard[]): ProviderCard[] => {
-		const seen = new Set<string>();
-		const out: ProviderCard[] = [];
-		for (const card of reads.flatMap(pick)) {
-			const key = `${card.kind}:${card.tmdb_id}`;
-			if (seen.has(key)) continue;
-			seen.add(key);
-			out.push(card);
-			if (out.length === ROW_MAX) break;
-		}
-		return out;
-	};
+	// The kinds take turns in a row both of them have, and each title shows once.
+	const merged = (pick: (one: (typeof reads)[number]) => ProviderCard[]): ProviderCard[] => interleave(reads.map(pick)).slice(0, ROW_MAX);
 	const lower = (targets[0]?.name ?? "").toLowerCase();
 	const named: Array<{ id: string; type: string; title: string; pick: (one: (typeof reads)[number]) => ProviderCard[] }> = [
 		{ id: "genre_trending", type: "trending", title: `Trending ${lower}`, pick: (one) => one.trending },
