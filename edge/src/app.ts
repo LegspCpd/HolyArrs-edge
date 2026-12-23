@@ -26,6 +26,8 @@ import { registerShowRoutes } from "./shows/routes";
 import { registerHealthRoutes } from "./health/routes";
 import { registerBackupRoutes } from "./backups/routes";
 import { registerMigrateRoutes } from "./migrate/routes";
+import { registerMyRoutes } from "./my/routes";
+import { registerTitleExtrasRoutes } from "./titles/extras";
 import { registerPickRuleRoutes } from "./mediafiles/pick_rule_routes";
 import { registerPluginRoutes } from "./plugins/routes";
 import { registerPluginHookRoutes } from "./plugins/hooks";
@@ -463,6 +465,14 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 	registerLibraryRoutes(router, { db: options.db, ...(options.storage ? { storage: options.storage } : {}), core, secret: options.secret, guard: ownerOnly, metadata: { fetchImpl: options.fetchImpl } });
 	registerAlertRoutes(router, options.db, options.secret, ownerOnly);
 
+	const whoOf = async (req: Request) => {
+		const session = await sessionFrom(req);
+		if (!session) return fail(401, "sign in first");
+		const row = await accounts.userById(session.userId);
+		if (!row) return fail(401, "sign in first");
+		return { userId: session.userId, owner: row.role === "owner" || row.role === "admin" };
+	};
+	registerMyRoutes(router, options.db, whoOf);
 	registerRequestRoutes(router, options.db, async (req) => {
 		const session = await sessionFrom(req);
 		if (!session) return fail(401, "sign in first");
@@ -557,6 +567,17 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		guard: anyUser,
 	});
 	registerHealthRoutes(router, { db: options.db, ...(options.storage ? { storage: options.storage } : {}), guard: ownerOnly, core, secret: options.secret, ...(options.version ? { version: options.version } : {}), ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) });
+	registerTitleExtrasRoutes(router, {
+		db: options.db,
+		token: async () => {
+			const sealed = await core.setting("metadata", "installation");
+			return sealed ? open(sealed, options.secret) : "";
+		},
+		remember: (issued: string) => core.putSetting("metadata", "installation", seal(issued, options.secret)),
+		...(options.fetchImpl ? { metadata: { fetchImpl: options.fetchImpl } } : {}),
+		guard: anyUser,
+	});
+
 	registerSubtitleSearchRoutes(router, { guard: anyUser, ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) });
 	registerMusicRoutes(router, options.db, anyUser, { metadata: { fetchImpl: options.fetchImpl } });
 	registerCompatRoutes(router, { db: options.db, core, secret: options.secret, guard: anyUser, metadata: { fetchImpl: options.fetchImpl } });

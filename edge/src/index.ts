@@ -6,6 +6,7 @@ export * from "./auth";
 export * from "./collections/routes";
 export * from "./stores/collections";
 export * from "./shows/routes";
+export * from "./titles/extras";
 export * from "./catalogs";
 export * from "./compat";
 export * from "./db";

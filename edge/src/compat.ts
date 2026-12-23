@@ -268,14 +268,9 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		const row = rows[0];
 		return json({ id: row ? Number(row.id) : 0, name: row?.name ?? "", display_name: row?.display_name ?? "", avatar: "", role: row?.role ?? "owner", at: new Date().toISOString() });
 	}));
-	router.get("/api/v1/my/follows", empty({ follows: [], items: [] }));
-	router.get("/api/v1/my/watched", empty({ watched: [], items: [] }));
-	router.get("/api/v1/my/calendar-feed", empty({ url: "", items: [] }));
-	router.get("/api/v1/my/alerts", empty({ alerts: [], items: [] }));
 	router.get("/api/v1/my/plugin-links", empty({ links: [] }));
 	router.get("/api/v1/plugin-pages", empty({ pages: [] }));
 	router.get("/api/v1/plugin-widgets", empty({ widgets: [] }));
-	router.get("/api/v1/needs-decision", empty({ items: [], count: 0 }));
 	router.get("/api/v1/holding", empty({ holding: [], count: 0 }));
 	router.get("/api/v1/searches", empty({ searches: [] }));
 	router.get("/api/v1/outside-lists", empty({ lists: [] }));
