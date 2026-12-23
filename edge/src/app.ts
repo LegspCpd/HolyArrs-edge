@@ -35,6 +35,7 @@ import { registerBackupRoutes } from "./backups/routes";
 import { registerMigrateRoutes } from "./migrate/routes";
 import { registerMyRoutes } from "./my/routes";
 import { registerTitleExtrasRoutes } from "./titles/extras";
+import { registerTitleSearchRoutes } from "./titles/search_routes";
 import { registerPickRuleRoutes } from "./mediafiles/pick_rule_routes";
 import { registerPluginRoutes } from "./plugins/routes";
 import { registerPluginHookRoutes } from "./plugins/hooks";
@@ -587,6 +588,7 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		guard: anyUser,
 	});
 	registerHealthRoutes(router, { db: options.db, ...(options.storage ? { storage: options.storage } : {}), guard: ownerOnly, core, secret: options.secret, ...(options.version ? { version: options.version } : {}), ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) });
+	registerTitleSearchRoutes(router, { db: options.db, secret: options.secret, guard: ownerOnly, ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) });
 	registerTitleExtrasRoutes(router, {
 		db: options.db,
 		token: async () => {

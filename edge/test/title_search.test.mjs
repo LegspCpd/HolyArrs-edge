@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { Router, stubDb, checkCard } from "../dist/lib.mjs";
+import { Router, stubDb, checkCard, goodEveryday } from "../dist/lib.mjs";
 
 // The title search routes are bundled on their own, so the test does not wait
 // on the port's wiring in app.ts.
@@ -103,7 +103,7 @@ test("a search with no title, no card or nothing taken says why", async () => {
 	assert.equal(unknownCard.status, 400);
 	assert.match((await unknownCard.json()).error, /no site cards/);
 
-	const strict = { preset: "Standard", is_preset: true, body: { ...(await import("../dist/lib.mjs")).goodEveryday() } };
+	const strict = { preset: "Standard", is_preset: true, body: goodEveryday() };
 	strict.body.steps = strict.body.steps.map((step) => ({ ...step, allowed: false }));
 	const refused = await post(registered({ db: store({ rules: [strict] }) }), "/api/v1/titles/7/search", { card_ids: ["nyaa", "yts"] });
 	assert.equal(refused.status, 200);
@@ -187,7 +187,7 @@ test("turning a release down writes it in the event log with the reason", async 
 });
 
 test("the search lists a release's step and score without a downloader", async () => {
-	const outcome = await searchReleases({ cards: [nyaa, yts], rules: (await import("../dist/lib.mjs")).goodEveryday(), query: { text: "frieren" }, fetchImpl: async (url) => answerFor(url), sleep: async () => {} });
+	const outcome = await searchReleases({ cards: [nyaa, yts], rules: goodEveryday(), query: { text: "frieren" }, fetchImpl: async (url) => answerFor(url), sleep: async () => {} });
 	assert.equal(outcome.considered, outcome.releases.length);
 	assert.ok(outcome.releases.some((release) => release.refused === "" && release.score > 0));
 	assert.ok(outcome.releases.some((release) => release.refused !== "" && release.score === 0));
