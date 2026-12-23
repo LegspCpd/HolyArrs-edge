@@ -34,4 +34,8 @@ export const MIGRATIONS: Migration[] = [
 		name: "0008_metadata.sql",
 		sql: "create table if not exists title_metadata (\n\ttitle_id bigint primary key references titles (id) on delete cascade,\n\ttmdb_id bigint not null,\n\tmatched_name text not null default '',\n\tposter_path text not null default '',\n\tbackdrop_path text not null default '',\n\toverview text not null default '',\n\tlanguage text not null default '',\n\trating real,\n\tvotes bigint not null default 0,\n\truntime int,\n\tgenres text not null default '',\n\treleased text not null default '',\n\ttagline text not null default '',\n\tfetched_at timestamptz not null default now()\n);\n\ncreate index if not exists title_metadata_tmdb on title_metadata (tmdb_id);\n\n-- Where a title was found in the store, so a scan can find the same title again.\nalter table titles add column if not exists folder text not null default '';\nalter table titles add column if not exists source text not null default '';\n",
 	},
+	{
+		name: "0010_plugins.sql",
+		sql: "create table if not exists plugins (\n\tid bigserial primary key,\n\tplugin_id text not null,\n\tversion text not null,\n\tmanifest jsonb not null default '{}'::jsonb,\n\tstate text not null default 'installed',\n\taccess jsonb not null default '{}'::jsonb,\n\tinstalled_at timestamptz not null default now(),\n\tupdated_at timestamptz not null default now(),\n\tconstraint plugins_state check (state in ('installed', 'approved', 'stopped'))\n);\n\ncreate unique index if not exists plugins_plugin_id on plugins (plugin_id);\n",
+	},
 ];

@@ -15,6 +15,8 @@ import { registerAlertRoutes } from "./alerts/routes";
 import { registerImportRoutes } from "./importer/routes";
 import { registerLibraryRoutes } from "./library/routes";
 import { registerMediaServerRoutes } from "./mediaservers/routes";
+import { registerMusicRoutes } from "./music/routes";
+import { registerPluginRoutes } from "./plugins/routes";
 import { registerRequestRoutes } from "./requests/routes";
 import { registerGrabRoutes } from "./titles/routes";
 import { registerSourceRoutes } from "./sources/routes";
@@ -367,7 +369,7 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 
 	// --- add-ons, read from the lists built into this deployment -----------
 
-	router.get("/api/v1/plugins", () => json({ plugins: pluginCatalog(), counters: catalogCounters() }));
+
 
 	// Every language this deployment carries is already installed, so nothing is
 	// downloaded to show the app in one. The rest are still listed, and can be
@@ -481,6 +483,8 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		const session = await sessionFrom(req);
 		return session ? null : fail(401, "sign in first");
 	};
+	registerPluginRoutes(router, options.db, ownerOnly);
+	registerMusicRoutes(router, options.db, anyUser, { metadata: { fetchImpl: options.fetchImpl } });
 	registerCompatRoutes(router, { db: options.db, core, secret: options.secret, guard: anyUser, metadata: { fetchImpl: options.fetchImpl } });
 
 	// --- database first, then requests ------------------------------------
@@ -506,7 +510,6 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		path === "/api/readyz" ||
 		path.startsWith("/api/v1/meta") ||
 		path.startsWith("/api/v1/health") ||
-		path.startsWith("/api/v1/plugins") ||
 		path.startsWith("/api/v1/languages") ||
 		path.startsWith("/api/v1/my/themes") ||
 		path.startsWith("/api/v1/public/") ||

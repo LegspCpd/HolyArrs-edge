@@ -256,14 +256,6 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		router.get(path, route(async () => json({ items: [], snapshots: [], moves: [], folders: [] })));
 	}
 
-	router.get(
-		"/api/v1/artists/lookup",
-		route(async (req) => {
-			const name = new URL(req.url).searchParams.get("q") ?? "";
-			return json({ artists: [], query: name, reasons: ["music lookups are not ported yet"] });
-		}),
-	);
-
 	router.post(
 		"/api/v1/health/checks/run",
 		route(async () => json({ ok: true, checks: [], worst: "ok" })),

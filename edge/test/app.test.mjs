@@ -85,8 +85,10 @@ test("setup is refused once an owner exists", async () => {
 
 test("the add-on endpoints serve the bundled lists", async () => {
 	const handler = app();
-	const plugins = await (await call(handler, "/api/v1/plugins")).json();
-	assert.ok(plugins.plugins.length >= 10);
+	// The plugin list is the owner's page now, so the public add-on reads are the
+	// ones signed out: the language, theme and site-card lists.
+	const sites = await (await call(handler, "/api/v1/addons/indexers")).json();
+	assert.ok(sites.cards.length >= 11);
 
 	const languages = await (await call(handler, "/api/v1/languages")).json();
 	assert.equal(languages.languages[0].state, "built_in");
@@ -122,8 +124,8 @@ test("a database that is down answers 503 where rows are needed, and recovers", 
 		return [];
 	});
 	const handler = createApp({ db, secret: "s" });
-	// The add-on lists never touch a row, so they answer even with no database.
-	assert.equal((await call(handler, "/api/v1/plugins")).status, 200);
+	// The language list never touches a row, so it answers even with no database.
+	assert.equal((await call(handler, "/api/v1/languages")).status, 200);
 	// A page that reads rows says so, then works once the database is back.
 	assert.equal((await call(handler, "/api/v1/auth/state")).status, 503);
 	down = false;
