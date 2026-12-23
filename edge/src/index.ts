@@ -48,6 +48,8 @@ export * from "./stores/integrations";
 export * from "./stores/downloaders";
 export * from "./stores/library";
 export * from "./stores/titles";
+export * from "./subtitles/search";
+export * from "./subtitles/providers";
 export * from "./subtitles/routes";
 export * from "./storage";
 export * from "./storage/routes";

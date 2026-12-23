@@ -31,6 +31,7 @@ import { registerGrabRoutes } from "./titles/routes";
 import { registerSourceRoutes } from "./sources/routes";
 import { registerStorageRoutes } from "./storage/routes";
 import { registerSubtitleRoutes } from "./subtitles/routes";
+import { registerSubtitleSearchRoutes } from "./subtitles/search";
 import { open, seal } from "./secrets";
 import type { Storage } from "./storage/types";
 
@@ -542,6 +543,7 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 	registerPickRuleRoutes(router, options.db, ownerOnly);
 	registerPluginRoutes(router, options.db, ownerOnly);
 	registerPluginHookRoutes(router, options.db, ownerOnly);
+	registerSubtitleSearchRoutes(router, { guard: anyUser, ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) });
 	registerMusicRoutes(router, options.db, anyUser, { metadata: { fetchImpl: options.fetchImpl } });
 	registerCompatRoutes(router, { db: options.db, core, secret: options.secret, guard: anyUser, metadata: { fetchImpl: options.fetchImpl } });
 

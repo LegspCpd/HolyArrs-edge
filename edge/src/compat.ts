@@ -238,11 +238,6 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		route(async () => json({ languages: ["English", "Chinese (Simplified)", "Chinese (Traditional)", "Japanese", "Korean"] })),
 	);
 
-	router.post(
-		"/api/v1/subtitles/search",
-		route(async () => json({ results: [], reasons: ["this deployment has no subtitle site configured yet"] })),
-	);
-
 	for (const path of ["/api/v1/my/trakt", "/api/v1/my/simkl", "/api/v1/my/wetrakr", "/api/v1/my/plex-watchlist"]) {
 		router.get(path, route(async () => json({ linked: false, items: [] })));
 	}
