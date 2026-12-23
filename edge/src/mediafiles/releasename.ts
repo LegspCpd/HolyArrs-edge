@@ -143,7 +143,18 @@ export function readName(name: string): ReleaseName {
 	if (source === "web_dl" || source === "web_rip") traits.add("web_dl");
 	if (/^(ddp|dd\+|eac3|ddpa|dts|dts-hd|dts-ma|truehd|atmos)$/.test(audio)) traits.add("ddp_audio");
 	if (audio === "truehd" || tokens.includes("atmos")) traits.add("atmos");
-	if (tokens.some((token) => token === "hdr" || token === "hdr10" || token === "hdr10+" || token === "dv" || token === "dolbyvision")) traits.add("hdr");
+	// The HDR family, one trait each: the rules weigh them apart.
+	const hdr = tokens.some((token) => token === "hdr" || token === "hdr10" || token === "hdr10+" || token === "dv" || token === "dolbyvision");
+	if (hdr) traits.add("hdr");
+	// A "+" separates words here, so HDR10+ is read from the name itself.
+	const raw = name.toLowerCase();
+	if (tokens.includes("hdr10")) traits.add("hdr10");
+	if (raw.includes("hdr10+") || tokens.includes("hdr10plus")) traits.add("hdr10plus");
+	if (tokens.some((token) => token === "dv" || token === "dolbyvision" || token === "dovi")) traits.add("dv");
+	// A 4K release with no HDR word at all is the case the 4K rules refuse.
+	if (resolution >= 2160 && !hdr) traits.add("sdr_4k");
+	if (tokens.some((token) => token === "upscaled" || token === "upscale" || token === "upr" || token === "hs")) traits.add("upscaled");
+	if (tokens.includes("dubbed") && !tokens.includes("multi") && !tokens.includes("dual")) traits.add("dubbed_only");
 	return { source, resolution, codec, audio, traits: [...traits].sort() };
 }
 

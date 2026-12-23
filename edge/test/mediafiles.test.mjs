@@ -130,3 +130,13 @@ test("a name also says which traits the rules score", () => {
 	assert.equal(readName("Movie.2016.1080p.BluRay.x264").source, "bluray");
 	assert.equal(readName("show.s01e01.hd.tv").source, "tv");
 });
+
+test("the HDR family and the cases the 4K rules refuse are named apart", () => {
+	assert.deepEqual(readName("Film.2024.2160p.WEB-DL.HDR10.HEVC").traits, ["hdr", "hdr10", "hevc", "web_dl"]);
+	assert.deepEqual(readName("Film.2024.2160p.BluRay.HDR10+.DV.HEVC").traits, ["dv", "hdr", "hdr10", "hdr10plus", "hevc"]);
+	const sdr = readName("Film.2024.2160p.WEB-DL.HEVC").traits;
+	assert.ok(sdr.includes("sdr_4k"), "4K with no HDR is sdr_4k");
+	assert.ok(readName("Film.2024.1080p.BluRay.UPScaled.HEVC").traits.includes("upscaled"));
+	assert.ok(readName("Film.2024.1080p.BluRay.DUBBED.x264").traits.includes("dubbed_only"));
+	assert.ok(!readName("Film.2024.1080p.BluRay.MULTi.DUBBED.x264").traits.includes("dubbed_only"));
+});

@@ -186,12 +186,18 @@ export function fourK(): PickRulesBody {
 	const body = goodEveryday();
 	body.steps = stepsFrom(LADDER, ["2160p_web", "2160p_bluray", "2160p_remux"]);
 	body.good_enough_at = "2160p_web";
+	// The 4K set asks for the best picture a 4K release can have, and refuses a
+	// copy that was only upscaled or that carries no HDR at all.
 	body.traits = [
-		{ trait: "hdr", points: 10 },
+		{ trait: "dv", points: 20 },
+		{ trait: "hdr10plus", points: 15 },
+		{ trait: "hdr10", points: 10 },
 		{ trait: "atmos", points: 10 },
-		{ trait: "upscaled", points: -50 },
+		{ trait: "hevc", points: 5 },
+		{ trait: "upscaled", points: -100 },
+		{ trait: "sdr_4k", points: -100 },
 	];
-	body.size_limits = { "*": { min: (10 * GB) / 60, max: (40 * GB) / 60, per_minute: true } };
+	body.size_limits = { "*": { min: (3 * GB) / 60, max: (60 * GB) / 60, per_minute: true } };
 	return body;
 }
 
