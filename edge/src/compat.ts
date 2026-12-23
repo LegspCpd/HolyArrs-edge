@@ -235,7 +235,6 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 
 	const empty = (shape: Record<string, unknown>) => route(async () => json(shape));
 
-	router.get("/api/v1/settings/status", empty({ status: {}, parts: [], setup_open: false }));
 	router.get("/api/v1/my/profile", route(async (req) => {
 		const rows = await options.db.query<{ id: number | string; name: string; display_name: string; role: string }>("select id, name, display_name, role from users order by id limit 1");
 		const row = rows[0];

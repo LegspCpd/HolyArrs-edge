@@ -26,6 +26,7 @@ import { registerArrApiRoutes } from "./arrapi/routes";
 import { registerCollectionRoutes } from "./collections/routes";
 import { registerSourceManageRoutes } from "./sources/manage_routes";
 import { registerSettingsRoutes } from "./settings/routes";
+import { registerSettingsStatusRoutes } from "./settings/status";
 import { registerShowRoutes } from "./shows/routes";
 import { registerActivityRoutes } from "./activity/routes";
 import { registerAdminRoutes } from "./accounts/admin_routes";
@@ -575,6 +576,7 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 	registerActivityRoutes(router, options.db, { ownerGuard: ownerOnly, userGuard: anyUser });
 	registerSourceManageRoutes(router, { db: options.db, secret: options.secret, guard: ownerOnly, ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) });
 	registerSettingsRoutes(router, options.db, core, ownerOnly);
+	registerSettingsStatusRoutes(router, { db: options.db, core, ...(options.storage ? { storage: options.storage } : {}), guard: ownerOnly });
 	registerCollectionRoutes(router, options.db, ownerOnly);
 	if (options.storage) registerLibraryDerivedRoutes(router, { db: options.db, storage: options.storage, guard: ownerOnly });
 	if (options.storage) registerAdoptRoutes(router, { db: options.db, storage: options.storage, guard: ownerOnly });
