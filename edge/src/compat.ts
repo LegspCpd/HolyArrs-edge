@@ -247,10 +247,6 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		router.get(path, route(async () => json({ linked: false, items: [] })));
 	}
 
-	for (const path of ["/api/v1/migrate/moves", "/api/v1/migrate/folders", "/api/v1/migrate/snapshots"]) {
-		router.get(path, route(async () => json({ items: [], snapshots: [], moves: [], folders: [] })));
-	}
-
 	router.post(
 		"/api/v1/health/checks/run",
 		route(async () => json({ ok: true, checks: [], worst: "ok" })),

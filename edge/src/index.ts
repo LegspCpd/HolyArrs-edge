@@ -26,6 +26,8 @@ export * from "./stores/asks";
 export * from "./importer/unzip";
 export * from "./importer/plan";
 export * from "./importer/routes";
+export * from "./migrate/routes";
+export * from "./backups/routes";
 export * from "./music/routes";
 export * from "./plugins/routes";
 export * from "./stores/plugins";

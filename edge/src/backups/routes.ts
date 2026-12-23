@@ -49,6 +49,27 @@ function infoOf(object: StoredObject): BackupInfo {
 	return { name: object.name, kind: named?.[1] ?? "manual", created_at: created, size: object.size };
 }
 
+/**
+ * A Blob store lists a key without its size, and a backup shown as empty would
+ * be a lie, so the newest ones are asked. A listing is short and a stat costs
+ * one call, but a store with many old backups still answers at once.
+ */
+const SIZE_LOOKUPS = 20;
+
+async function fillSizes(storage: Storage, backups: BackupInfo[]): Promise<void> {
+	const unknown = backups.filter((one) => one.size === 0).slice(0, SIZE_LOOKUPS);
+	await Promise.all(
+		unknown.map(async (one) => {
+			try {
+				const found = await storage.stat(`${BACKUP_FOLDER}/${one.name}`);
+				if (found) one.size = found.size;
+			} catch {
+				// A stat that fails leaves the size the listing gave.
+			}
+		}),
+	);
+}
+
 /** One table's rows, or what could be read of them, and whether the rest was left out. */
 interface TableCopy {
 	rows: Record<string, unknown>[];
@@ -87,6 +108,7 @@ export function registerBackupRoutes(router: Router, db: Db, storage: Storage, g
 				.filter((one) => !one.dir && one.name.endsWith(".json"))
 				.map(infoOf)
 				.sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0));
+			await fillSizes(storage, backups);
 			return json({
 				backups,
 				// Nothing here runs on a schedule: a backup is taken when a person asks for one.

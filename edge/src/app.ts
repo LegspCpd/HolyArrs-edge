@@ -17,6 +17,8 @@ import { registerLibraryRoutes } from "./library/routes";
 import { registerMediaServerRoutes } from "./mediaservers/routes";
 import { registerDiscoverRoutes } from "./discover/routes";
 import { registerMusicRoutes } from "./music/routes";
+import { registerBackupRoutes } from "./backups/routes";
+import { registerMigrateRoutes } from "./migrate/routes";
 import { registerPickRuleRoutes } from "./mediafiles/pick_rule_routes";
 import { registerPluginRoutes } from "./plugins/routes";
 import { registerRequestRoutes } from "./requests/routes";
@@ -495,6 +497,8 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		remember: (issued: string) => core.putSetting("metadata", "installation", seal(issued, options.secret)),
 		guard: anyUser,
 	});
+	registerMigrateRoutes(router, options.db, anyUser);
+	if (options.storage) registerBackupRoutes(router, options.db, options.storage, ownerOnly);
 	registerPickRuleRoutes(router, options.db, ownerOnly);
 	registerPluginRoutes(router, options.db, ownerOnly);
 	registerMusicRoutes(router, options.db, anyUser, { metadata: { fetchImpl: options.fetchImpl } });
