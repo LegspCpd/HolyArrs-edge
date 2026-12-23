@@ -33,9 +33,10 @@ const signed = (app, path, init = {}) => {
 
 test("the pages that list things get real rows or an empty list", async () => {
 	const app = createApp({ db: db(), secret: "s" });
-	for (const path of ["/api/v1/library/held", "/api/v1/library/deleted", "/api/v1/library/leaving-soon", "/api/v1/library/missing-subtitles"]) {
+	for (const path of ["/api/v1/collections", "/api/v1/my/follows", "/api/v1/my/watched"]) {
 		const body = await (await signed(app, path)).json();
-		assert.ok(Array.isArray(body.titles), `${path} answers a list`);
+		const list = body.collections ?? body.follows ?? body.watched ?? body.items;
+		assert.ok(Array.isArray(list), `${path} answers a list`);
 	}
 
 	const events = await (await signed(app, "/api/v1/events")).json();
@@ -55,11 +56,11 @@ test("the pages that list things get real rows or an empty list", async () => {
 
 test("a settings group is saved and read back", async () => {
 	const app = createApp({ db: db(), secret: "s" });
-	const saved = await signed(app, "/api/v1/settings/ui", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ density: "compact", poster_size: "large" }) });
+	const saved = await signed(app, "/api/v1/settings/ui", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ density: "compact", poster_size: "m" }) });
 	assert.equal(saved.status, 200);
 	const read = await (await signed(app, "/api/v1/settings/ui")).json();
 	assert.equal(read.density, "compact");
-	assert.equal(read.poster_size, "large");
+	assert.equal(read.poster_size, "m");
 });
 
 test("the pages that need something this deployment has no meaning for answer plainly", async () => {

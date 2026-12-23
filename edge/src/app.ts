@@ -16,12 +16,14 @@ import { syncRows } from "./downloads/sync";
 import { DownloadersStore } from "./stores/downloaders";
 import { registerAlertRoutes } from "./alerts/routes";
 import { registerImportRoutes } from "./importer/routes";
+import { registerLibraryDerivedRoutes } from "./library/derived";
 import { registerLibraryRoutes } from "./library/routes";
 import { registerMediaServerRoutes } from "./mediaservers/routes";
 import { registerDiscoverRoutes } from "./discover/routes";
 import { registerMusicRoutes } from "./music/routes";
 import { registerArrApiRoutes } from "./arrapi/routes";
 import { registerCollectionRoutes } from "./collections/routes";
+import { registerSettingsRoutes } from "./settings/routes";
 import { registerShowRoutes } from "./shows/routes";
 import { registerActivityRoutes } from "./activity/routes";
 import { registerAdminRoutes } from "./accounts/admin_routes";
@@ -567,7 +569,9 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 		return session && row ? { userId: session.userId, role: row.role, sessionId: session.sessionId } : fail(401, "sign in first");
 	});
 	registerActivityRoutes(router, options.db, { ownerGuard: ownerOnly, userGuard: anyUser });
+	registerSettingsRoutes(router, options.db, core, ownerOnly);
 	registerCollectionRoutes(router, options.db, ownerOnly);
+	if (options.storage) registerLibraryDerivedRoutes(router, { db: options.db, storage: options.storage, guard: ownerOnly });
 	if (options.storage) registerAdoptRoutes(router, { db: options.db, storage: options.storage, guard: ownerOnly });
 	registerShowRoutes(router, options.db, {
 		token: async () => {

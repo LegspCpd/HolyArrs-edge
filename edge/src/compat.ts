@@ -54,13 +54,6 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		}),
 	);
 
-	for (const page of ["held", "deleted", "leaving-soon", "missing-subtitles", "copies"]) {
-		router.get(
-			`/api/v1/library/${page}`,
-			route(async () => json({ titles: [], items: [], count: 0 })),
-		);
-	}
-
 	router.post(
 		"/api/v1/library/copies/search",
 		route(async () => json({ results: [], preview: null })),
@@ -140,8 +133,9 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 
 	// --- settings -----------------------------------------------------------
 
-	const settingGroup = async (group: string): Promise<Record<string, unknown>> => {
-		const raw = await options.core.setting("settings", group);
+	/** The account group is one JSON blob the shell reads; the typed groups live in settings/routes. */
+	const accountSettings = async (): Promise<Record<string, unknown>> => {
+		const raw = await options.core.setting("settings", "account");
 		if (!raw) return {};
 		try {
 			const parsed = JSON.parse(raw) as unknown;
@@ -151,25 +145,9 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 		}
 	};
 
-	for (const group of ["ui", "files", "music", "subtitles", "metadata", "search", "shows", "title-defaults", "release-gate", "ai", "layout"]) {
-		router.get(
-			`/api/v1/settings/${group}`,
-			route(async () => json(await settingGroup(group))),
-		);
-		router.put(
-			`/api/v1/settings/${group}`,
-			route(async (req) => {
-				const body = await readJson(req);
-				if (!body) return fail(400, "send json");
-				await options.core.putSetting("settings", group, JSON.stringify(body));
-				return json({ ok: true, ...body });
-			}),
-		);
-	}
-
 	router.get(
 		"/api/v1/auth/settings",
-		route(async () => json(await settingGroup("account"))),
+		route(async () => json(await accountSettings())),
 	);
 	router.put(
 		"/api/v1/auth/settings",
