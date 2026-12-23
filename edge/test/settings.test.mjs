@@ -116,7 +116,10 @@ test("a subtitle language list is kept as codes, and a bad one is refused", asyn
 	assert.equal((await bad.json()).field, "languages");
 });
 
-test("a group nothing knows answers 404", async () => {
-	const response = await call(app(), "/api/v1/settings/music");
-	assert.equal(response.status, 404);
+test("a group nothing knows is still stored and read back", async () => {
+	const router = app();
+	const saved = await put(router, "/api/v1/settings/title-defaults", { keep_up_to_date: true });
+	assert.equal(saved.status, 200);
+	const read = await (await call(router, "/api/v1/settings/title-defaults")).json();
+	assert.equal(read.keep_up_to_date, true);
 });

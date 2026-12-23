@@ -11,7 +11,12 @@ export type SettingsGuard = (req: Request) => Promise<Response | null>;
 export const SETTINGS_GROUP = "settings";
 
 async function storedGroup(core: CoreStore, group: SettingGroup): Promise<Record<string, unknown>> {
-	const raw = await core.setting(SETTINGS_GROUP, group.id);
+	return storedByName(core, group.id);
+}
+
+/** The saved JSON of a group by name, which a group without a schema also uses. */
+async function storedByName(core: CoreStore, name: string): Promise<Record<string, unknown>> {
+	const raw = await core.setting(SETTINGS_GROUP, name);
 	if (!raw) return {};
 	try {
 		const parsed = JSON.parse(raw) as unknown;
@@ -58,8 +63,11 @@ export function registerSettingsRoutes(router: Router, _db: Db, core: CoreStore,
 	router.get(
 		"/api/v1/settings/:group",
 		route(async (_req, params) => {
-			const group = groupAt(params["group"] ?? "");
-			if (!group) return fail(404, "no such settings group");
+			const name = params["group"] ?? "";
+			const group = groupAt(name);
+			// A group this deployment has no schema for is still a JSON the pages
+			// read and write, so it answers from the same table without a check.
+			if (!group) return json(await storedByName(core, name));
 			return json(await groupSettings(core, group));
 		}),
 	);
@@ -67,8 +75,14 @@ export function registerSettingsRoutes(router: Router, _db: Db, core: CoreStore,
 	router.put(
 		"/api/v1/settings/:group",
 		route(async (req, params) => {
-			const group = groupAt(params["group"] ?? "");
-			if (!group) return fail(404, "no such settings group");
+			const name = params["group"] ?? "";
+			const group = groupAt(name);
+			if (!group) {
+				const loose = await readJson(req);
+				if (!loose) return fail(400, "send a JSON object of settings");
+				await core.putSetting(SETTINGS_GROUP, name, JSON.stringify(loose));
+				return json({ ok: true, settings: loose });
+			}
 			const body = await readJson(req);
 			if (!body) return fail(400, "send a JSON object of settings");
 
