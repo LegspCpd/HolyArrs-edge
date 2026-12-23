@@ -21,6 +21,8 @@ import { registerMediaServerRoutes } from "./mediaservers/routes";
 import { registerDiscoverRoutes } from "./discover/routes";
 import { registerMusicRoutes } from "./music/routes";
 import { registerArrApiRoutes } from "./arrapi/routes";
+import { registerCollectionRoutes } from "./collections/routes";
+import { registerShowRoutes } from "./shows/routes";
 import { registerHealthRoutes } from "./health/routes";
 import { registerBackupRoutes } from "./backups/routes";
 import { registerMigrateRoutes } from "./migrate/routes";
@@ -544,6 +546,16 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 	registerPickRuleRoutes(router, options.db, ownerOnly);
 	registerPluginRoutes(router, options.db, ownerOnly);
 	registerPluginHookRoutes(router, options.db, ownerOnly);
+	registerCollectionRoutes(router, options.db, ownerOnly);
+	registerShowRoutes(router, options.db, {
+		token: async () => {
+			const sealed = await core.setting("metadata", "installation");
+			return sealed ? open(sealed, options.secret) : "";
+		},
+		remember: (issued: string) => core.putSetting("metadata", "installation", seal(issued, options.secret)),
+		metadata: { fetchImpl: options.fetchImpl },
+		guard: anyUser,
+	});
 	registerHealthRoutes(router, { db: options.db, ...(options.storage ? { storage: options.storage } : {}), guard: ownerOnly, core, secret: options.secret, ...(options.version ? { version: options.version } : {}), ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) });
 	registerSubtitleSearchRoutes(router, { guard: anyUser, ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) });
 	registerMusicRoutes(router, options.db, anyUser, { metadata: { fetchImpl: options.fetchImpl } });

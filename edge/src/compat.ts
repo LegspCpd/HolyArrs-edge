@@ -276,8 +276,6 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 	router.get("/api/v1/plugin-pages", empty({ pages: [] }));
 	router.get("/api/v1/plugin-widgets", empty({ widgets: [] }));
 	router.get("/api/v1/needs-decision", empty({ items: [], count: 0 }));
-	router.get("/api/v1/collections", empty({ collections: [] }));
-	router.get("/api/v1/tags", empty({ tags: [] }));
 	router.get("/api/v1/holding", empty({ holding: [], count: 0 }));
 	router.get("/api/v1/searches", empty({ searches: [] }));
 	router.get("/api/v1/outside-lists", empty({ lists: [] }));
