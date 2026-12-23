@@ -197,11 +197,6 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 	);
 
 	router.get(
-		"/api/v1/sources",
-		route(async () => json({ sources: [], kinds: ["builtin", "jackett", "prowlarr"] })),
-	);
-
-	router.get(
 		"/api/v1/storage-groups",
 		route(async () => json({ groups: [] })),
 	);
