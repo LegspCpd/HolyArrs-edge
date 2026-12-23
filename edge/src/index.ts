@@ -18,6 +18,8 @@ export * from "./mediafiles/releasename";
 export * from "./mediaservers/client";
 export * from "./mediaservers/routes";
 export * from "./metadata/client";
+export * from "./mediafiles/pick_rule_routes";
+export * from "./stores/pick_rules";
 export * from "./mediafiles/rules";
 export * from "./requests/routes";
 export * from "./stores/asks";

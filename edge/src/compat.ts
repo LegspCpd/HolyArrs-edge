@@ -224,11 +224,6 @@ export function registerCompatRoutes(router: Router, options: CompatOptions): vo
 	);
 
 	router.get(
-		"/api/v1/pick-rules",
-		route(async () => json({ rules: [], presets: ["Standard", "Lite", "Best", "4K", "Lossless first", "Lossy 320 or V0", "Any music"] })),
-	);
-
-	router.get(
 		"/api/v1/storage-groups",
 		route(async () => json({ groups: [] })),
 	);

@@ -38,4 +38,8 @@ export const MIGRATIONS: Migration[] = [
 		name: "0010_plugins.sql",
 		sql: "create table if not exists plugins (\n\tid bigserial primary key,\n\tplugin_id text not null,\n\tversion text not null,\n\tmanifest jsonb not null default '{}'::jsonb,\n\tstate text not null default 'installed',\n\taccess jsonb not null default '{}'::jsonb,\n\tinstalled_at timestamptz not null default now(),\n\tupdated_at timestamptz not null default now(),\n\tconstraint plugins_state check (state in ('installed', 'approved', 'stopped'))\n);\n\ncreate unique index if not exists plugins_plugin_id on plugins (plugin_id);\n",
 	},
+	{
+		name: "0011_pick_rules_global.sql",
+		sql: "-- The rules a title is picked with live in pick_rules (0004), one row per\n-- title. The same table also holds the sets a person makes for the whole\n-- library: those rows carry no title_id and are named, typed and versioned.\nalter table pick_rules add column if not exists name text;\nalter table pick_rules add column if not exists kinds jsonb not null default '[]'::jsonb;\nalter table pick_rules add column if not exists revision int not null default 1;\n\n-- Two sets of the same name would be indistinguishable in every chooser.\ncreate unique index if not exists pick_rules_global_name on pick_rules (lower(name)) where title_id is null and name is not null;\n",
+	},
 ];
