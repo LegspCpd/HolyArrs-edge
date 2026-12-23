@@ -23,6 +23,7 @@ import { registerMusicRoutes } from "./music/routes";
 import { registerArrApiRoutes } from "./arrapi/routes";
 import { registerCollectionRoutes } from "./collections/routes";
 import { registerShowRoutes } from "./shows/routes";
+import { registerAdoptRoutes } from "./library/adopt_routes";
 import { registerHealthRoutes } from "./health/routes";
 import { registerBackupRoutes } from "./backups/routes";
 import { registerMigrateRoutes } from "./migrate/routes";
@@ -557,6 +558,7 @@ export function createApp(options: AppOptions): (req: Request) => Promise<Respon
 	registerPluginRoutes(router, options.db, ownerOnly);
 	registerPluginHookRoutes(router, options.db, ownerOnly);
 	registerCollectionRoutes(router, options.db, ownerOnly);
+	if (options.storage) registerAdoptRoutes(router, { db: options.db, storage: options.storage, guard: ownerOnly });
 	registerShowRoutes(router, options.db, {
 		token: async () => {
 			const sealed = await core.setting("metadata", "installation");
